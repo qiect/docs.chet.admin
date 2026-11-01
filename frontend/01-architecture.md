@@ -1,3 +1,7 @@
+---
+description: Vben Admin Monorepo 的整体设计：应用划分、动态路由、状态管理与请求层封装。
+---
+
 # 前端架构
 
 ## 1. 架构概述

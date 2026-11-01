@@ -18,26 +18,27 @@ export default withMermaid(
   ignoreDeadLinks: 'localhostLinks',
 
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/docs.chet.admin/logo.svg' }],
-    ['meta', { name: 'theme-color', content: '#0066FF' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/docs.chet.admin/logo-32.png' }],
+    ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: '/docs.chet.admin/apple-touch-icon.png' }],
+    ['meta', { name: 'theme-color', content: '#6058E8' }],
   ],
 
   themeConfig: {
-    logo: '/logo.svg',
+    logo: '/logo-64.png',
 
     siteTitle: 'Chet.Admin',
 
     nav: [
       { text: '指南', link: '/guide/introduction', activeMatch: '/guide/' },
       { text: '功能模块', link: '/modules/overview', activeMatch: '/modules/' },
-      { text: '🎨 前端架构', link: '/frontend/01-architecture', activeMatch: '/frontend/' },
-      { text: '✨ 后端架构', link: '/backend/01-architecture', activeMatch: '/backend/' },
+      { text: '前端架构', link: '/frontend/01-architecture', activeMatch: '/frontend/' },
+      { text: '后端架构', link: '/backend/01-architecture', activeMatch: '/backend/' },
       {
-        text: '🔥 系列教程',
+        text: '系列教程',
         link: '/articles/overview',
         activeMatch: '/articles/',
       },
-      { text: '💖 赞助', link: '/sponsor', activeMatch: '/sponsor' },
+      { text: '赞助', link: '/sponsor', activeMatch: '/sponsor' },
     ],
 
     sidebar: {
@@ -160,8 +161,8 @@ export default withMermaid(
     socialLinks: [{ icon: 'github', link: 'https://github.com/qiect/Chet.Admin' }],
 
     footer: {
-      message: '基于 MIT 协议发布',
-      copyright: 'Copyright © 2026 Chet.Admin',
+      message: '让企业级后台，开箱即用',
+      copyright: 'Copyright © 2026 Chet.Admin · MIT License',
     },
 
     search: {
@@ -203,6 +204,14 @@ export default withMermaid(
     darkModeSwitchLabel: '主题',
     lightModeSwitchTitle: '切换到浅色模式',
     darkModeSwitchTitle: '切换到深色模式',
+
+    notFound: {
+      code: '404',
+      title: '页面不存在',
+      quote: '你访问的页面可能已被移动、删除，或链接地址有误。',
+      linkText: '返回首页',
+      linkLabel: '返回首页',
+    },
   },
 }),
 )

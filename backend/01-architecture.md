@@ -1,3 +1,7 @@
+---
+description: 从 Clean Architecture 分层到 DDD 落地，理解 Chet.Admin 后端为什么这样组织。
+---
+
 # 后端架构
 
 ## 1. 架构概述
