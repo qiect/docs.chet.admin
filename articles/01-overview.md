@@ -35,12 +35,12 @@
 
 | 技术 | 用途 |
 | ---- | ---- |
-| .NET 10 + C# 12 | 框架基础 |
-| EF Core | ORM（SQLite / MySQL / PostgreSQL） |
+| .NET 10 + C# 14 | 框架基础 |
+| EF Core 10 | ORM（SQLite 开发 / PostgreSQL 生产可选） |
 | JWT | 双令牌认证 |
 | Serilog | 结构化日志 |
 | FluentValidation | 参数校验 |
-| AutoMapper | 对象映射 |
+| Mapster | 对象映射（`IMapper` 封装） |
 | Redis | 缓存（支持 NoOp 降级） |
 | BCrypt | 密码哈希 |
 | Swagger / OpenAPI | API 文档 |
@@ -106,112 +106,72 @@
 
 ### 后端：Clean Architecture + DDD
 
-后端采用 **Clean Architecture（整洁架构）** 设计，遵循 **DDD 领域驱动设计** 思想，分为四层，依赖方向**始终向内指向 Core 层**。
+后端采用 **Clean Architecture（整洁架构）** 设计，遵循 **DDD 领域驱动设计** 思想，位于 `apps/admin-api/`，解决方案 `Chet.Admin.slnx` 按五项目组织（Api / Application / Domain / Infrastructure / Worker），依赖方向只能向内，并由 `ArchitectureTests` 强制校验。
 
-<!-- 后端分层架构图（Mermaid） -->
 ```mermaid
 graph TB
     subgraph 表示层["表示层 Chet.Admin.Api"]
         direction TB
-        CTRL["Controllers<br/>12 个控制器"]
-        MW["Middleware<br/>审计 / 日志 / 在线用户 / 限流"]
-        FILTER["Filters<br/>异常过滤器"]
-        CONFIG["Configurations<br/>11 个 DI 注册扩展"]
-        PROGRAM["Program.cs<br/>应用入口"]
+        CTRL["Modules/*/Controllers<br/>12 个控制器"]
+        MW["Middleware<br/>审计 / 日志上下文 / 在线用户 / 强制改密 / 限流"]
+        FILTER["Filters<br/>ApiExceptionFilter / ValidationFilter"]
+        CONFIG["Configurations<br/>JWT / CORS / Swagger / API 版本 / FluentValidation / Serilog"]
+        PROGRAM["Program.cs<br/>应用入口（组合根）"]
     end
 
     subgraph 应用层["应用层 Chet.Admin.Application"]
         direction TB
-        SERVICES["Services<br/>11 个业务服务"]
-        DTOS["DTOs<br/>数据传输对象 + Validators"]
-        MAPPING["Mapping<br/>AutoMapper 配置"]
+        MODULES["Modules/{Identity,Authorization,Organization,SystemSettings,Audit,Files}<br/>Contracts / Dtos / Validators / Services"]
+        ABS["Abstractions<br/>IApplicationDbContext / IUnitOfWork / IMapper / ICacheService"]
+        MAP["Mappings<br/>Mapster（IMapper 封装）"]
+        CFG["Configuration<br/>AppSettings 强类型配置"]
     end
 
-    subgraph 核心层["核心层 Chet.Admin.Core（零依赖）"]
-        direction TB
-        DOMAIN["Domain<br/>领域实体"]
-        CONTRACTS["Contracts<br/>接口契约<br/>IRepository / IUnitOfWork"]
-        SHARED["Shared<br/>ApiResponse / UtcDateTimeJsonConverter<br/>CacheKeys / Exception"]
+    subgraph 领域层["领域层 Chet.Admin.Domain（零依赖）"]
+        DOMAIN["领域实体<br/>UserEntity / RoleEntity / MenuEntity / DepartmentEntity ..."]
     end
 
     subgraph 基础设施层["基础设施层 Chet.Admin.Infrastructure"]
-        direction TB
-        DATA["Data<br/>AppDbContext / EfCoreRepository<br/>UnitOfWork / 实体配置"]
-        CACHE["Caching<br/>Redis + NoOp 降级"]
-        APPCFG["Configuration<br/>AppSettings 强类型配置"]
-        LOG["Logging<br/>Serilog + 敏感数据过滤"]
+        DATA["Persistence<br/>AppDbContext / EfCoreRepository / 模块仓储 / Migrations / 种子数据"]
+        CACHE["Caching<br/>RedisCacheService + NoOpCacheService"]
+        LOG["Logging<br/>LogContextHelper / SensitiveDataLogFilter"]
     end
 
+    WORKER["Chet.Admin.Worker<br/>后台任务宿主（审计日志清理）"]
+
     表示层 --> 应用层
-    应用层 --> 核心层
-    基础设施层 --> 核心层
-    应用层 -.->|依赖抽象| CONTRACTS
-    基础设施层 -.->|实现接口| CONTRACTS
-
-    style 核心层 fill:#1e3a5f,color:#fff,stroke:#3b82f6,stroke-width:2px
-    style 表示层 fill:#fef3c7,color:#92400e,stroke:#f59e0b
-    style 应用层 fill:#dcfce7,color:#166534,stroke:#10b981
-    style 基础设施层 fill:#fce7f3,color:#9d174d,stroke:#ec4899
+    表示层 --> 基础设施层
+    应用层 --> 领域层
+    基础设施层 --> 应用层
+    基础设施层 --> 领域层
+    WORKER --> 应用层
+    WORKER --> 基础设施层
 ```
 
-> **核心原则**：依赖方向始终向内指向 Core 层，Core 层不依赖任何其他层。
+> **核心原则**：Api 是唯一组合根；Application 只依赖 Domain（不引用 Infrastructure、Api 或 ASP.NET Core）；Domain 零外部依赖；Infrastructure 实现 Application 的端口接口。
 
 ```
-Chet.Admin.Api/
-├── Chet.Admin.Api/                # 表示层：控制器、中间件、启动配置
-│   ├── Controllers/               # 12 个控制器（Auth/User/Role/Menu...）
-│   ├── Middleware/                # 4 个中间件（审计/日志上下文/在线用户/限流）
-│   ├── Filters/                   # 异常过滤器
-│   ├── Configurations/           # 11 个配置类（DI 注册扩展）
-│   └── Program.cs                 # 应用入口
-│
-├── Chet.Admin.Application/        # 应用层：业务逻辑
-│   ├── Chet.Admin.Services/       # 11 个业务服务实现
-│   │   ├── Auth/                  # 认证服务、验证码服务
-│   │   ├── Jwt/                   # JWT 令牌服务
-│   │   ├── User/                  # 用户服务、在线用户服务
-│   │   ├── Role/                  # 角色服务、数据权限服务
-│   │   ├── Menu/                  # 菜单服务
-│   │   ├── Department/            # 部门服务
-│   │   ├── Dictionary/            # 字典服务
-│   │   ├── Audit/                 # 审计日志服务
-│   │   ├── Notification/          # 通知服务
-│   │   ├── File/                  # 文件服务
-│   │   ├── Dashboard/             # 仪表盘服务
-│   │   └── Security/              # 密码服务
-│   ├── Chet.Admin.DTOs/           # 数据传输对象 + Validators 校验
-│   └── Chet.Admin.Mapping/        # AutoMapper 映射配置
-│
-├── Chet.Admin.Core/               # 核心层（不依赖任何其他层）
-│   ├── Chet.Admin.Domain/         # 领域实体（User/Role/Menu/Department...）
-│   ├── Chet.Admin.Contracts/      # 接口契约（服务接口 + 仓储接口）
-│   │   ├── IRepository.cs          # 泛型仓储接口
-│   │   └── IUnitOfWork.cs          # 工作单元接口
-│   └── Chet.Admin.Shared/         # 共享类
-│       ├── Api/                    # ApiResponse 统一响应 + UtcDateTimeJsonConverter
-│       ├── Caching/                # 缓存键定义
-│       └── Exception/              # 业务异常（BadRequest/NotFound）
-│
-└── Chet.Admin.Infrastructure/     # 基础设施层
-    ├── Chet.Admin.Data/           # EF Core 数据访问
-    │   ├── AppDbContext.cs          # 数据库上下文
-    │   ├── EfCoreRepository.cs     # 泛型仓储实现
-    │   ├── UnitOfWork.cs            # 工作单元实现
-    │   └── {Entity}/               # 各实体配置 + 仓储实现
-    ├── Chet.Admin.Caching/         # Redis 缓存 + NoOp 降级
-    ├── Chet.Admin.Configuration/   # 强类型配置（AppSettings）
-    └── Chet.Admin.Logging/         # Serilog 配置 + 敏感数据过滤
+apps/admin-api/
+├── Chet.Admin.slnx                 # 后端唯一解决方案
+├── src/
+│   ├── Chet.Admin.Api/             # 表示层：Modules/*/Controllers、Middleware、Filters、Configurations
+│   ├── Chet.Admin.Application/     # 应用层：Abstractions、Common、Configuration、Mappings、Modules/*
+│   ├── Chet.Admin.Domain/          # 领域层：{Identity,Organization,SystemSettings,Audit,Files}
+│   ├── Chet.Admin.Infrastructure/  # 基础设施层：Persistence、Caching、Logging
+│   └── Chet.Admin.Worker/          # 后台任务宿主
+├── tests/
+│   ├── Chet.Admin.ArchitectureTests/
+│   ├── Chet.Admin.UnitTests/
+│   └── Chet.Admin.IntegrationTests/
+├── Dockerfile
+└── docker-compose.yml
 ```
 
-**核心原则**：
-
-- **Core 层零依赖**：Domain / Contracts / Shared 不依赖任何其他层
-- **依赖反转**：上层依赖 Core 的抽象，Infrastructure 实现 Core 的接口
-- **DI 约定**：Services 注册为 Scoped，Repository 注册为 Scoped，配置注册为 Singleton
+**DI 约定**：API/Application/Infrastructure 分别暴露 `AddApplication()` / `AddInfrastructure(...)` 与 `Configure*` 扩展方法；业务服务与仓储为 Scoped，`OnlineUserService`、`CaptchaService`、`IMapper`、`AppSettings` 为 Singleton。
 
 ### 前端：Vben Admin Monorepo
 
-前端基于 [Vben Admin v5.7](https://vben.pro) 框架，采用 **pnpm Monorepo** 架构。
+前端位于 `apps/admin-web/`，基于 [Vben Admin v5.7](https://vben.pro) 框架，采用 **pnpm Monorepo** 架构，主应用为 `apps/web-antd`（Ant Design Vue），通过 `VITE_GLOB_API_URL=/api/v1` 与后端通信。
 
 <!-- 前端 Monorepo 结构图 -->
 ![前端 Monorepo 结构](/screenshots/frontend-architecture.svg)
@@ -226,7 +186,7 @@ app.UseLogContext();                        // 日志上下文
 app.UseCors("DefaultPolicy");              // 跨域
 app.UseRateLimiting();                      // 限流
 app.ConfigureSwaggerUI();                   // Swagger
-app.ConfigureAuthMiddleware(appSettings);   // JWT 认证
+app.ConfigureAuthMiddleware(appSettings);   // JWT 认证（含 TokenVersion / 强制改密标记）
 app.UseMiddleware<AuditLogMiddleware>();     // 操作审计
 app.UseMiddleware<OnlineUserTrackingMiddleware>(); // 在线用户追踪
 app.UseStaticFiles(...);                    // 静态文件（uploads）
@@ -253,15 +213,15 @@ app.MapControllers();                       // 路由映射
 
 ## 快速启动
 
-3 条命令就能跑起来：
+几条命令就能跑起来：
 
 ```bash
-# 后端
-cd Chet.Admin.Api
-dotnet run --project Chet.Admin.Api
+# 后端（http://localhost:5000）
+cd apps/admin-api
+dotnet run --project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 
-# 前端
-cd Chet.Admin.Web
+# 前端（http://localhost:5666）
+cd apps/admin-web
 pnpm install
 pnpm dev:antd
 ```

@@ -64,7 +64,10 @@ export default withMermaid(
         {
           text: '其他',
           collapsed: false,
-          items: [{ text: '部署指南', link: '/guide/deployment' }],
+          items: [
+            { text: '部署指南', link: '/guide/deployment' },
+            { text: '微服务版本', link: '/guide/microservices' },
+          ],
         },
       ],
       '/modules/': [

@@ -33,10 +33,10 @@
 
 改名涉及的位置极多：
 
-- **C# namespace**：`namespace Chet.Admin.Services`
-- **csproj 文件名**：`Chet.Admin.Services.csproj`
+- **C# namespace**：`namespace Chet.Admin.Application`
+- **csproj 文件名**：`Chet.Admin.Application.csproj`
 - **解决方案文件**：`Chet.Admin.slnx`
-- **文件夹**：`Chet.Admin.Api/`、`Chet.Admin.Web/`
+- **文件夹**：`apps/admin-api/`、`apps/admin-web/`（及 `src/Chet.Admin.Api` 等）
 - **Docker 镜像名**：`chet-admin-api`
 - **Redis 前缀**：`ChetAdmin:`
 - **数据库文件**：`Chet.Admin.db`
@@ -158,7 +158,7 @@ const replacements = [
 假设不排序，先替换短 token `ChetAdmin` → `MyAppAdmin`：
 
 - 文件里的 `ChetAdmin:User` 会变成 `MyAppAdmin:User` ✅
-- 但是 `Chet.Admin.Services` 里的 `ChetAdmin` 不存在，不会被替换（注意这里是 `Chet.Admin` 带点）
+- 但是 `Chet.Admin.Application` 里的 `ChetAdmin` 不存在，不会被替换（注意这里是 `Chet.Admin` 带点）
 
 再考虑 `qiect/Chet.Admin`：
 - 如果先替换 `qiect` → `mycompany`，得到 `mycompany/Chet.Admin`
@@ -219,7 +219,7 @@ const INCLUDE_FILENAMES = new Set([
 
 - **先改内容再改路径**：内容里的引用还是旧路径，但旧路径此刻还存在，能正确写入
 - **文件改名先于文件夹改名**：文件夹改了，旧文件路径就失效了
-- **文件夹改名从叶子开始**：先改 `Chet.Admin.Api/Chet.Admin.Api/Controllers/` 这种深层目录，再改根目录
+- **文件夹改名从叶子开始**：先改 `apps/admin-api/src/Chet.Admin.Api/Modules/Identity/Controllers/` 这种深层目录，再改根目录
 
 ### 4.3 文件夹重命名：叶子优先
 

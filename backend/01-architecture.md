@@ -6,200 +6,144 @@ description: 从 Clean Architecture 分层到 DDD 落地，理解 Chet.Admin 后
 
 ## 1. 架构概述
 
-Chet.Admin 后端位于 `Chet.Admin.Api/`，基于 **.NET 10 + C# 12** 构建，采用 **Clean Architecture + 领域驱动设计（DDD）** 分层架构。核心目标是高内聚、低耦合，便于维护与扩展。
+Chet.Admin 后端位于 `apps/admin-api/`，基于 **.NET 10 + C# 14** 构建，采用 **Clean Architecture + 领域驱动设计（DDD）** 分层架构，部署形态为**模块化单体**：所有业务模块在同一 API 进程中运行，但代码边界按模块隔离，为未来拆分服务保留清晰边界。
 
-### 1.1 架构目标
-
-- **解耦**：各层通过依赖注入实现松耦合
-- **可测试性**：核心业务逻辑独立于基础设施，便于单元测试与集成测试
-- **可扩展性**：新增业务模块不影响现有层
-- **可维护性**：分层职责清晰，依赖方向单一
-- **安全性**：内建 JWT 认证、限流、审计等安全机制
-
-### 1.2 技术栈
+### 1.1 技术栈
 
 | 类别 | 技术 | 说明 |
 | ---- | ---- | ---- |
 | 运行时 | .NET 10 | 最新稳定版 |
-| 语言 | C# 12 | 现代化语言特性 |
-| ORM | Entity Framework Core | SQLite（开发）/ PostgreSQL（生产） |
+| 语言 | C# 14 | 现代化语言特性 |
+| ORM | Entity Framework Core 10 | SQLite（开发）/ PostgreSQL（生产可选迁移） |
 | 缓存 | Redis + MemoryCache | Redis 不可用时自动降级为 NoOp |
-| 认证 | JWT | 双令牌机制（Access + Refresh） |
-| 密码 | BCrypt | 不可逆哈希 |
-| 对象映射 | AutoMapper | DTO 与实体转换 |
+| 认证 | JWT (Bearer) | 双令牌机制（Access + Refresh） |
+| 密码 | BCrypt.Net-Next | 不可逆哈希 |
+| 对象映射 | Mapster | 封装为 `IMapper` |
 | 日志 | Serilog | 结构化日志，文件输出 |
-| API 文档 | Swagger / OpenAPI | 启动自动生成 |
-| 参数校验 | FluentValidation | 强类型输入校验 |
+| API 文档 | Swashbuckle + Asp.Versioning | 多版本 OpenAPI 文档 |
+| 参数校验 | FluentValidation | `ValidationFilter` 执行校验器 |
 | 容器化 | Docker | Dockerfile + docker-compose |
 
 ## 2. 解决方案结构
 
-解决方案文件 `Chet.Admin.slnx`，按 Clean Architecture 划分为五个项目组：
+解决方案文件 `apps/admin-api/Chet.Admin.slnx`：
 
 ```
-Chet.Admin.Api/
-├── Chet.Admin.Api/                 # ① 表示层
-│   ├── Configurations/             # DI 注册扩展方法（11 个）
-│   ├── Controllers/                # API 控制器（12 个）
-│   ├── Filters/                    # ApiExceptionFilter
-│   ├── Middleware/                 # 中间件（4 个）
-│   ├── Properties/                 # launchSettings.json
-│   ├── Program.cs                  # 应用启动入口
-│   ├── appsettings.json            # 应用配置
-│   └── Chet.Admin.Api.csproj
-├── Chet.Admin.Application/         # ② 应用层
-│   ├── Chet.Admin.DTOs/            # 数据传输对象 + Validators
-│   ├── Chet.Admin.Mapping/         # AutoMapper Profile
-│   └── Chet.Admin.Services/        # 业务服务实现
-├── Chet.Admin.Core/                # ③ 核心层
-│   ├── Chet.Admin.Contracts/       # 接口契约
-│   ├── Chet.Admin.Domain/          # 领域实体
-│   └── Chet.Admin.Shared/          # 共享类型、异常、响应模型
-├── Chet.Admin.Infrastructure/      # ④ 基础设施层
-│   ├── Chet.Admin.Caching/         # Redis / NoOp 缓存
-│   ├── Chet.Admin.Configuration/   # 强类型配置模型
-│   ├── Chet.Admin.Data/            # EF Core 数据访问
-│   └── Chet.Admin.Logging/         # 日志上下文与脱敏
-├── Chet.Admin.Tests/               # ⑤ 测试层
-│   ├── Chet.Admin.UnitTests/       # 单元测试
-│   └── Chet.Admin.IntegrationTests/# 集成测试
-├── Chet.Admin.slnx                 # 解决方案文件
+apps/admin-api/
+├── Chet.Admin.slnx
+├── Directory.Build.props            # 公共编译属性与警告即错误
+├── Directory.Packages.props         # 中央包版本管理
+├── global.json                      # SDK 版本锁定（10.0.300）
 ├── Dockerfile
-└── docker-compose.yml
+├── docker-compose.yml
+├── src/
+│   ├── Chet.Admin.Api/              # ① 表示层（组合根）
+│   │   ├── Modules/<Module>/Controllers/   # 按模块组织的控制器
+│   │   ├── Middleware/              # 审计/日志上下文/在线用户/强制改密/限流
+│   │   ├── Filters/                 # ApiExceptionFilter、ValidationFilter
+│   │   ├── Configurations/          # DI 扩展：Serilog/Database/JWT/CORS/Swagger/ApiVersion/FluentValidation/Exception
+│   │   ├── Authorization/           # 权限策略提供器、当前用户访问器
+│   │   ├── Responses/               # ApiResponse / PaginatedResponse / ValidationErrorResponse
+│   │   ├── Converters/              # UtcDateTimeJsonConverter
+│   │   ├── Controllers/HealthController.cs
+│   │   ├── Program.cs
+│   │   └── appsettings.json
+│   ├── Chet.Admin.Application/      # ② 应用层
+│   │   ├── Abstractions/            # IApplicationDbContext、IUnitOfWork、IMapper、ICacheService、ICurrentUser、IRepository
+│   │   ├── Common/                  # 分页、异常、缓存键
+│   │   ├── Configuration/           # AppSettings 等强类型配置模型
+│   │   ├── Mappings/                # Mapster 映射配置
+│   │   ├── Modules/<Module>/{Contracts,Dtos,Validators,Services}
+│   │   └── DependencyInjection.cs   # AddApplication
+│   ├── Chet.Admin.Domain/           # ③ 领域层（零外部依赖）
+│   │   └── {Identity,Organization,SystemSettings,Audit,Files}/
+│   ├── Chet.Admin.Infrastructure/   # ④ 基础设施层
+│   │   ├── Persistence/             # AppDbContext、按模块划分的实体配置/仓储、Migrations、种子数据
+│   │   ├── Caching/                 # RedisCacheService / NoOpCacheService
+│   │   ├── Logging/                 # LogContextHelper、SensitiveDataLogFilter
+│   │   └── DependencyInjection.cs   # AddInfrastructure
+│   └── Chet.Admin.Worker/           # 后台任务宿主（定时清理审计日志）
+└── tests/
+    ├── Chet.Admin.ArchitectureTests/
+    ├── Chet.Admin.UnitTests/
+    └── Chet.Admin.IntegrationTests/
 ```
 
 ## 3. 分层详解
 
-依赖方向只能向内：**表示层 → 应用层 → 核心层 ← 基础设施层**（核心层不依赖任何外层）。
+依赖方向：**Api → Application / Infrastructure；Application → Domain；Infrastructure → Application / Domain；Domain 不依赖任何项目**。
 
 ```mermaid
 flowchart LR
-    Presentation["表示层"] --> Application["应用层"]
-    Application --> Core["核心层"]
-    Infrastructure["基础设施层"] --> Core
-    Tests["测试层"] -.->|依赖所有层| Presentation
-    Tests -.-> Application
-    Tests -.-> Core
-    Tests -.-> Infrastructure
+    Api["Chet.Admin.Api"] --> App["Chet.Admin.Application"]
+    Api --> Infra["Chet.Admin.Infrastructure"]
+    Infra --> App
+    Infra --> Domain["Chet.Admin.Domain"]
+    App --> Domain
+    Worker["Chet.Admin.Worker"] --> App
+    Worker --> Infra
 ```
 
-### 3.1 表示层（API Layer）
+### 3.1 表示层（Api）
 
-项目 `Chet.Admin.Api`，处理 HTTP 请求与响应，不含业务逻辑。
+- **Controllers**：按模块放在 `Modules/<Module>/Controllers`，包含 `AuthController`、`UsersController`、`OnlineUsersController`、`RolesController`、`MenusController`、`DepartmentsController`、`DictionariesController`、`DashboardController`、`NotificationsController`、`AuditLogsController`、`FilesController` 与 `HealthController`。
+- **Controllers 约定**：`[Route("api/v{version:apiVersion}/[controller]")]`、`[Authorize]`、`[RequirePermission("模块:资源:操作")]`、统一 `ApiResponse` 包装。
+- **Middleware**：
+  - `AuditLogMiddleware`：记录已认证用户对 `/api/v` 的写操作并异步落库（敏感字段脱敏、截断）
+  - `OnlineUserTrackingMiddleware`：刷新在线用户活跃时间
+  - `LogContextMiddleware`：注入日志上下文（用户、请求信息等）
+  - `PasswordChangeRequiredMiddleware`：强制改密期间限制仅可访问认证/资料/改密接口
+  - `RateLimitingMiddleware`：登录与验证码接口限流
+- **Filters**：`ApiExceptionFilter`（业务异常转统一错误响应）、`ValidationFilter`（解析并执行 FluentValidation 验证器，失败返回 400 `ValidationErrorResponse`）。
+- **Configurations**：`SerilogConfiguration`、`JwtConfiguration`、`CorsConfiguration`、`SwaggerConfiguration`、`ApiVersionConfiguration`、`FluentValidationConfiguration`、`ExceptionHandlingConfiguration`；数据库/仓储/缓存注册位于 Infrastructure 的 `AddInfrastructure`。
 
-**Controllers（12 个）**：`AuthController` `UsersController` `RolesController` `MenusController` `DepartmentsController` `DictionariesController` `DashboardController` `AuditLogsController` `NotificationsController` `FilesController` `OnlineUsersController` `HealthController`
+### 3.2 应用层（Application）
 
-**Middleware（4 个）**：
-- `AuditLogMiddleware`：记录写操作审计日志
-- `OnlineUserTrackingMiddleware`：刷新用户活跃时间
-- `LogContextMiddleware`：注入日志上下文（用户名、请求 ID 等）
-- `RateLimitingMiddleware`：请求限流
+- `Abstractions`：`IApplicationDbContext`、`IUnitOfWork`、`IMapper`、`ICacheService`、`ICurrentUser`、`IRepository<T>`。
+- `Common`：分页模型（`PagedRequest`/`PagedResult`）、业务异常（`BadRequestException`、`NotFoundException`）、`CacheKeys`。
+- `Configuration`：`AppSettings`、Jwt/Redis/PasswordPolicy/Captcha/Storage/LoginLockout 等配置模型。
+- `Mappings`：Mapster 配置与 `MapsterObjectMapper`。
+- `Modules/<Module>`：`Contracts`（服务/仓储接口）、`Dtos`（传输模型）、`Validators`（FluentValidation 规则）、`Services`（用例实现：`AuthService`、`UserService`、`RoleService`、`MenuService`、`DepartmentService`、`DictionaryService`、`DashboardService`、`NotificationService`、`AuditLogService`、`FileService` 等）。
+- 应用层允许使用 EF Core 查询扩展通过 `IApplicationDbContext` 访问数据，但不引用 Infrastructure、Api 或 ASP.NET Core。
 
-**Configurations（11 个）**：以扩展方法组织 DI 注册，每个对应一个功能域：
+### 3.3 领域层（Domain）
 
-| 扩展方法 | 文件 | 作用 |
-| ---- | ---- | ---- |
-| `ConfigureSerilog` | `SerilogConfiguration.cs` | 日志系统 |
-| `ConfigureDatabase` | `DatabaseConfiguration.cs` | EF Core + 数据库初始化 |
-| `ConfigureRedis` | `RedisConfiguration.cs` | Redis 缓存（含 NoOp 降级） |
-| `ConfigureRepositories` | `RepositoryConfiguration.cs` | 仓储注册（Scoped） |
-| `ConfigureServices` | `ServiceConfiguration.cs` | 业务服务注册 |
-| `ConfigureJwt` | `JwtConfiguration.cs` | JWT 认证 |
-| `ConfigureCors` | `CorsConfiguration.cs` | 跨域策略 |
-| `ConfigureSwagger` | `SwaggerConfiguration.cs` | OpenAPI 文档 |
-| `ConfigureApiVersioning` | `ApiVersionConfiguration.cs` | API 版本控制 |
-| `ConfigureFluentValidation` | `FluentValidationConfiguration.cs` | 参数校验 |
-| `ConfigureExceptionHandling` | `ExceptionHandlingConfiguration.cs` | 全局异常处理 |
+最内层，零外部依赖：
 
-**Filters**：`ApiExceptionFilter` 统一捕获并格式化异常响应。
+- 按模块目录组织实体：`Identity`（`UserEntity`、`RoleEntity`、`MenuEntity`、`UserRoleEntity`、`RoleMenuEntity`、`RoleDataScopeDeptEntity`）、`Organization`（`DepartmentEntity`）、`SystemSettings`（`DictionaryEntity`、`NotificationEntity`、`NotificationRecipientEntity`）、`Audit`（`AuditLogEntity`）、`Files`（`FileEntity`）等，统一继承 `BaseEntity`。
+- 不引用 EF Core、Redis、HTTP 或日志实现。
 
-### 3.2 应用层（Application Layer）
+### 3.4 基础设施层（Infrastructure）
 
-包含三个子项目，承载业务逻辑与数据传输。
+- `Persistence`：`AppDbContext`、`EfCoreRepository<T>`、各模块仓储实现与实体配置（`*Config.cs`）、Migrations、`DatabaseInitializationExtensions` 种子数据。
+- `Caching`：`RedisCacheService` + `NoOpCacheService`（未启用 Redis 时降级）。
+- `Logging`：`LogContextHelper`、`SensitiveDataLogFilter`。
+- `DependencyInjection.cs`：`AddInfrastructure(builder.Configuration, appSettings)` 注册 DbContext、仓储、缓存、种子与配置模型。
 
-- **Chet.Admin.DTOs**：各模块数据传输对象（Auth、User、Role、Menu、Department、Dictionary、Notification、Audit、File、Dashboard），含 `Validators`（FluentValidation 校验规则）
-- **Chet.Admin.Mapping**：AutoMapper Profile，按模块组织 DTO ↔ Entity 映射
-- **Chet.Admin.Services**：业务服务实现，按模块组织。另含：
-  - `Jwt/JwtService`：令牌签发与验证
-  - `Security/PasswordService`：BCrypt 密码哈希与校验
-  - `Auth/CaptchaService`：图形验证码
+### 3.5 后台任务（Worker）
 
-### 3.3 核心层（Core Layer）
+`Chet.Admin.Worker` 为独立宿主，通过引用 Application 与 Infrastructure 复用业务服务，默认运行审计日志定时清理任务（可用 `Worker__AuditCleanup__Enabled` 配置开关）。
 
-最内层，**不依赖任何其他项目**，定义领域核心。
+### 3.6 测试层
 
-- **Chet.Admin.Domain**：领域实体，全部继承 `BaseEntity`（含 `Id`、`CreatedAt`、`UpdatedAt`）。包含 User、Role、Menu、Department、Dictionary、AuditLog、Notification、File 等实体及关联表（UserRole、RoleMenu、RoleDataScopeDept）
-- **Chet.Admin.Contracts**：接口契约
-  - 通用：`IRepository<T>`、`IUnitOfWork`
-  - 各模块：`IUserService`、`IAuthService`、`IRoleRepository` 等
-- **Chet.Admin.Shared**：`ApiResponse`、`CacheKeys`、`UtcDateTimeJsonConverter`、自定义异常（`NotFoundException`、`BadRequestException`）
+- `Chet.Admin.ArchitectureTests`：验证项目依赖方向约束。
+- `Chet.Admin.UnitTests`：按模块组织，使用 Moq 或纯内存对象验证应用服务。
+- `Chet.Admin.IntegrationTests`：使用隔离 SQLite + `WebApplicationFactory` 验证真实 HTTP 管道与模块 API。
 
-### 3.4 基础设施层（Infrastructure Layer）
+## 4. 启动流程
 
-实现核心层定义的接口，封装技术细节。
+`Program.cs` 按阶段组织：
 
-- **Chet.Admin.Data**：`AppDbContext`、`EfCoreRepository<T>`、各模块 Repository 实现、实体 EF 配置（`*Config.cs`）、`UnitOfWork`
-- **Chet.Admin.Caching**：`RedisCacheService` + `NoOpCacheService`（Redis 不可用时降级实现）
-- **Chet.Admin.Configuration**：`AppSettings`、`JwtSettings`、`RedisSettings`、`PasswordPolicySettings` 强类型配置模型
-- **Chet.Admin.Logging**：`LogContextHelper`（日志上下文注入）、`SensitiveDataLogFilter`（敏感数据脱敏）
+1. `ConfigureSerilog()` 初始化日志；加载 `AppSettings` 并绑定为单例配置模型。
+2. 注册 `ICurrentUser`、权限策略提供器/处理器、Controllers（`ApiExceptionFilter`、`ValidationFilter`、UTC 时间转换器）、DataProtection、API 版本、Swagger。
+3. `AddApplication()`、`AddInfrastructure(...)`、`ConfigureFluentValidation()`、`ConfigureJwt(...)`、`ConfigureCors(...)`。
+4. 构建应用后执行 `InitializeDatabaseAsync(seedEnabled)`（自动迁移 + 按需种子数据；`Production` 默认关闭种子，可用 `Seed:Enabled=true` 开启）。
+5. 中间件管道：异常处理 → 日志上下文 → CORS → 限流 → HTTPS 重定向（非开发）→ Swagger UI → 认证/授权 → 审计日志 → 在线用户追踪 → 静态文件 `/uploads` → 控制器路由。
+6. 开发环境根路径 `/` 重定向到 `/swagger`；启动完成后输出监听地址。
 
-### 3.5 测试层（Tests Layer）
+## 5. 设计约束
 
-- **Chet.Admin.UnitTests**：xUnit + Moq 单元测试
-- **Chet.Admin.IntegrationTests**：集成测试
-
-## 4. 依赖关系
-
-```mermaid
-flowchart LR
-    Presentation["表示层 API"] --> Application["应用层 Application"]
-    Application --> Core["核心层 Core"]
-    Infrastructure["基础设施层 Infrastructure"] --> Core
-```
-
-- API 层引用 Application 层和 Infrastructure 层
-- Application 层只引用 Core 层（通过接口）
-- Infrastructure 层引用 Core 层（实现接口）
-- 所有层通过依赖注入解耦，核心层完全不依赖外层
-
-## 5. 启动流程
-
-`Program.cs` 按六个阶段组织，顺序清晰：
-
-```mermaid
-flowchart TB
-    S1["① 初始化日志 Serilog<br/>builder.ConfigureSerilog()"]
-    S2["② 服务注册 DI<br/>Controllers / Swagger / Database / Redis<br/>AutoMapper / Repositories / Services<br/>FluentValidation / JWT / CORS / MemoryCache"]
-    S3["③ 构建 WebApplication<br/>builder.Build()"]
-    S4["④ 数据库初始化<br/>app.InitializeDatabaseAsync()<br/>自动迁移 + 种子数据"]
-    S5["⑤ 中间件管道<br/>异常处理 → 日志上下文 → CORS → 限流<br/>→ SwaggerUI → 认证 → 审计日志 → 在线用户追踪<br/>→ 静态文件 → 控制器映射"]
-    S6["⑥ 启动监听<br/>app.Run()"]
-
-    S1 --> S2 --> S3 --> S4 --> S5 --> S6
-```
-
-### 5.1 中间件管道顺序
-
-```mermaid
-flowchart LR
-    M1["异常处理"] --> M2["日志上下文"]
-    M2 --> M3["CORS"]
-    M3 --> M4["限流"]
-    M4 --> M5["SwaggerUI"]
-    M5 --> M6["认证"]
-    M6 --> M7["授权"]
-    M7 --> M8["审计日志"]
-    M8 --> M9["在线用户追踪"]
-    M9 --> M10["静态文件"]
-    M10 --> M11["控制器"]
-```
-
-> 开发环境禁用 HTTPS 重定向，避免 Vite 代理请求被重定向到 HTTPS 端口。
-
-## 6. 设计原则
-
-- **依赖倒置**：外层依赖内层的接口定义，内层不依赖具体实现
-- **单一职责**：每个类、每个方法只做一件事
-- **接口抽象**：所有业务逻辑通过接口暴露，便于测试和替换
-- **关注点分离**：表示层只处理 HTTP，业务逻辑在应用层，数据访问在基础设施层
-- **配置即代码**：DI 注册通过扩展方法组织，集中且可读
+- 控制器只负责 HTTP 协议与权限声明，不承载业务逻辑。
+- 跨模块调用通过 Application 契约完成，禁止直接访问其他模块的 Repository 或 `DbSet`。
+- 所有表结构与种子数据变更均通过 EF Core 迁移管理，启动时自动执行。
+- 统一响应、业务异常、校验错误均通过过滤器/中间件收敛到 `ApiResponse` 体系。

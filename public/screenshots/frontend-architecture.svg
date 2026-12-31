@@ -10,7 +10,7 @@
   </defs>
 
   <text x="550" y="48" text-anchor="middle" fill="#E8ECF4" font-size="20" font-weight="600">前端 Monorepo 架构</text>
-  <text x="550" y="70" text-anchor="middle" fill="#4A5366" font-size="12">Chet.Admin.Web · pnpm Workspace · Vben Admin v5.7</text>
+  <text x="550" y="70" text-anchor="middle" fill="#4A5366" font-size="12">apps/admin-web · pnpm Workspace · Vben Admin v5.7</text>
 
   <g font-size="13">
     <g stroke="#2A3550" stroke-width="1">
@@ -57,7 +57,7 @@
     </g>
 
     <use href="#folder" x="60" y="96" width="14" height="11"/>
-    <text x="80" y="105" fill="#60A5FA" font-weight="700">Chet.Admin.Web/</text>
+    <text x="80" y="105" fill="#60A5FA" font-weight="700">apps/admin-web/</text>
     <text x="380" y="105" fill="#6B7280" font-size="12">pnpm monorepo 根目录</text>
 
     <use href="#folder" x="86" y="116" width="14" height="11"/>

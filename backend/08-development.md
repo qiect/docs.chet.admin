@@ -1,284 +1,101 @@
 # 后端开发指南
 
-本指南介绍 Chet.Admin 后端的开发约定与新增业务模块的标准流程。架构分层与配置管理请参考 [后端架构](/backend/01-architecture) 与 [配置管理](/backend/02-configuration)。
+## 1. 概述
 
-## 1. 依赖注入约定
+后端解决方案位于 `apps/admin-api/`，采用 Clean Architecture + DDD 分层。本文聚焦开发约定、DI 注册、模块新增流程与迁移命令；完整分层说明见 [后端架构](/backend/01-architecture)。
 
-DI 注册通过扩展方法组织，集中在 `Chet.Admin.Api/Configurations/` 目录，每个扩展方法对应一个功能域。
+## 2. 分层与依赖
 
-### 1.1 仓储注册（`RepositoryConfiguration.cs`）
+| 层 | 项目 | 职责 |
+| ---- | ---- | ---- |
+| 表示层 | `src/Chet.Admin.Api` | 控制器、中间件、过滤器、DI 注册、启动配置 |
+| 应用层 | `src/Chet.Admin.Application` | 用例服务、契约、DTO、验证器、Mapster 映射、配置模型、数据访问端口 |
+| 领域层 | `src/Chet.Admin.Domain` | 领域实体（零外部依赖） |
+| 基础设施层 | `src/Chet.Admin.Infrastructure` | EF Core、仓储、缓存、日志、种子数据 |
+| 后台任务 | `src/Chet.Admin.Worker` | 定时任务宿主（审计清理） |
+| 测试层 | `tests/` | 架构、单元、集成测试 |
 
-```csharp
-// 通用仓储
-services.AddScoped(typeof(IRepository<>), typeof(EfCoreRepository<>));
-// 各模块仓储
-services.AddScoped<IUserRepository, UserRepository>();
-services.AddScoped<IRoleRepository, RoleRepository>();
-```
+依赖方向：`Api → Application、Infrastructure`；`Application → Domain`；`Infrastructure → Application、Domain`；`Domain` 零依赖。
 
-### 1.2 服务注册（`ServiceConfiguration.cs`）
+## 3. 依赖注入约定
 
-```csharp
-services.AddScoped<IUserService, UserService>();
-services.AddScoped<IAuthService, AuthService>();
-services.AddScoped<IUnitOfWork, UnitOfWork>();
-services.AddSingleton<IOnlineUserService, OnlineUserService>();  // 全局单例
-services.AddSingleton<CaptchaService>();
-```
+| 扩展方法 | 文件 | 作用 |
+| ---- | ---- | ---- |
+| `AddApplication` | `Application/DependencyInjection.cs` | 服务、验证器、Mapster 映射、配置模型 |
+| `AddInfrastructure` | `Infrastructure/DependencyInjection.cs` | DbContext、仓储、缓存、种子数据 |
+| `ConfigureJwt` | `Api/Configurations/JwtConfiguration.cs` | JWT 认证、TokenVersion 与强制改密标记 |
+| `ConfigureCors` | `Api/Configurations/CorsConfiguration.cs` | CORS 策略 |
+| `ConfigureSwagger` | `Api/Configurations/SwaggerConfiguration.cs` | Swagger 多版本文档 |
+| `ConfigureApiVersioning` | `Api/Configurations/ApiVersionConfiguration.cs` | API 版本控制 |
+| `ConfigureFluentValidation` | `Api/Configurations/FluentValidationConfiguration.cs` | 注册验证器 |
+| `ConfigureSerilog` | `Api/Configurations/SerilogConfiguration.cs` | 日志系统 |
+| `ConfigureExceptionHandling` | `Api/Configurations/ExceptionHandlingConfiguration.cs` | 异常处理管道 |
 
-> 仓储与服务默认 `Scoped`（每次请求一个实例）；全局状态服务（如在线用户）用 `Singleton`。
+`Program.cs` 中已包含 `ApiExceptionFilter` 与 `ValidationFilter`，统一处理业务异常与校验错误。
 
-## 2. 领域实体规范
-
-### 2.1 BaseEntity 基类
-
-所有实体继承 `BaseEntity`，自动获得基础字段：
-
-```csharp
-public abstract class BaseEntity
-{
-    public int Id { get; set; }            // 主键（自增）
-    public DateTime CreatedAt { get; set; } // 创建时间（UTC）
-    public DateTime UpdatedAt { get; set; } // 更新时间（UTC）
-}
-```
-
-### 2.2 实体定义示例
-
-以 `UserEntity` 为例：
-
-```csharp
-public class UserEntity : BaseEntity
-{
-    public string Name { get; set; }
-    public string Email { get; set; }        // 唯一约束
-    public string PasswordHash { get; set; } // BCrypt 哈希
-    public string? RefreshToken { get; set; }
-    public DateTime? RefreshTokenExpiryTime { get; set; }
-    public string? Avatar { get; set; }
-    public int? DepartmentId { get; set; }
-    public List<UserRoleEntity> UserRoles { get; set; } = [];
-    public int LoginFailCount { get; set; }
-    public DateTime? LockedUntil { get; set; }
-    public DateTime? PasswordChangedAt { get; set; }
-    public bool MustChangePassword { get; set; }
-}
-```
-
-> 安全提示：包含敏感字段（`PasswordHash`、`RefreshToken`）的实体**禁止直接返回客户端**，必须通过 AutoMapper 映射为 DTO。
-
-## 3. 接口契约规范
-
-接口定义在 `Chet.Admin.Contracts` 项目中，按模块组织：
+## 4. 模块结构
 
 ```
-Contracts/
-├── IRepository.cs            # 通用仓储接口
-├── IUnitOfWork.cs           # 工作单元接口
-├── User/
-│   ├── IUserRepository.cs   # 用户仓储接口
-│   └── IUserService.cs      # 用户服务接口
-├── Role/
-│   ├── IRoleRepository.cs
-│   └── IRoleService.cs
-└── ...
+Application/Modules/<Module>/
+├── Contracts/       # 服务与仓储接口
+├── Dtos/            # 请求/响应模型
+├── Validators/      # FluentValidation 验证器
+└── Services/        # 用例实现
+
+Domain/<Module>/          # 领域实体（继承 BaseEntity）
+Infrastructure/Persistence/<Module>/   # 实体 EF 配置与仓储实现
+Api/Modules/<Module>/Controllers/      # 控制器
 ```
 
-通用仓储接口：
+现有模块：`Identity`（认证/用户/在线用户）、`Authorization`（角色/菜单/权限）、`Organization`（部门）、`SystemSettings`（字典/仪表盘/通知）、`Audit`（操作日志）、`Files`（文件）。
 
-```csharp
-public interface IRepository<T> where T : BaseEntity
-{
-    Task<T?> GetByIdAsync(int id);
-    Task<IEnumerable<T>> GetAllAsync();
-    Task AddAsync(T entity);
-    void Update(T entity);
-    void Remove(T entity);
-}
-```
+## 5. 编码规范
 
-工作单元接口：
-
-```csharp
-public interface IUnitOfWork
-{
-    IUserRepository Users { get; }
-    IRoleRepository Roles { get; }
-    // ... 各模块仓储
-    Task<int> SaveChangesAsync();
-}
-```
-
-## 4. 业务服务规范
-
-服务实现位于 `Chet.Admin.Services`，通过依赖注入获取仓储：
-
-```csharp
-public class UserService : IUserService
-{
-    private readonly IUnitOfWork _unitOfWork;
-    private readonly IPasswordService _passwordService;
-
-    public UserService(IUnitOfWork unitOfWork, IPasswordService passwordService)
-    {
-        _unitOfWork = unitOfWork;
-        _passwordService = passwordService;
-    }
-
-    public async Task<UserDto> GetUserByIdAsync(int id)
-    {
-        var user = await _unitOfWork.Users.GetByIdAsync(id)
-            ?? throw new NotFoundException($"User {id} not found");
-        return _mapper.Map<UserDto>(user);  // 通过 AutoMapper 转换
-    }
-}
-```
-
-## 5. 控制器规范
-
-控制器位于 `Chet.Admin.Api/Controllers`，遵循 RESTful 风格：
-
-```csharp
-[ApiController]
-[Route("api/v{version:apiVersion}/[controller]")]  // 统一路由前缀 + 版本
-[Authorize]                                          // 默认需要认证
-[SwaggerTag("模块描述")]
-public class UsersController : ControllerBase
-{
-    [HttpGet]
-    public async Task<IActionResult> GetAllUsers()
-    {
-        var users = await _userService.GetAllUsersAsync();
-        return Ok(ApiResponse.Ok(users, "Users retrieved successfully"));
-    }
-}
-```
-
-- 所有响应通过 `ApiResponse` 统一包装
-- 使用 `[ProducesResponseType]` 标注响应类型，供 Swagger 生成文档
-- 控制器不写业务逻辑，仅转发到 Service
+- 实体继承 `BaseEntity`；敏感字段（`PasswordHash`、`RefreshToken`）禁止直接返回客户端，通过 DTO 映射输出。
+- 服务通过构造函数注入 `IUnitOfWork`、仓储、`IMapper`、`ICacheService` 等端口；业务失败抛 `BadRequestException` / `NotFoundException`，由 `ApiExceptionFilter` 转换。
+- 控制器使用 `[ApiController]`、`[Route("api/v{version:apiVersion}/[controller]")]`、`[Authorize]`、`[RequirePermission("模块:资源:操作")]`；只做绑定与转发，响应统一 `ApiResponse.Ok/NoContent/Error` 或 `PaginatedResponse<T>.Ok`。
+- 分页参数统一使用 `pageNumber` / `pageSize`（`pageSize` 有上限保护）。
 
 ## 6. 新增业务模块流程
 
-以新增「文章管理」模块为例，按层依次添加。
+以「文章管理」为例：
 
-### 6.1 核心层 - 定义实体与接口
-
-```
-1. Domain/Article/ArticleEntity.cs       // 实体
-2. Contracts/Article/
-   ├── IArticleRepository.cs              // 仓储接口
-   └── IArticleService.cs                 // 服务接口
-```
-
-### 6.2 基础设施层 - 实现数据访问
-
-```
-3. Data/Article/
-   ├── ArticleConfig.cs                   // EF Core 实体配置
-   └── ArticleRepository.cs               // 仓储实现
-4. Data/AppDbContext.cs                  // 添加 DbSet<ArticleEntity>
-```
-
-EF Core 实体配置示例：
-
-```csharp
-public class ArticleConfig : IEntityTypeConfiguration<ArticleEntity>
-{
-    public void Configure(EntityTypeBuilder<ArticleEntity> builder)
-    {
-        builder.ToTable("Articles");
-        builder.HasKey(e => e.Id);
-        builder.Property(e => e.Title).HasMaxLength(200).IsRequired();
-    }
-}
-```
-
-### 6.3 应用层 - 实现业务逻辑
-
-```
-5. Services/Article/ArticleService.cs     // 服务实现
-6. Mapping/Article/MappingProfile.cs      // AutoMapper 配置
-```
-
-### 6.4 表示层 - 添加控制器并注册
-
-```
-7. Controllers/ArticlesController.cs       // API 控制器
-```
-
-注册到 DI 容器：
-
-```csharp
-// RepositoryConfiguration.cs
-services.AddScoped<IArticleRepository, ArticleRepository>();
-
-// ServiceConfiguration.cs
-services.AddScoped<IArticleService, ArticleService>();
-
-// IUnitOfWork.cs（添加仓储属性）
-IArticleRepository Articles { get; }
-
-// UnitOfWork.cs（实现属性）
-public IArticleRepository Articles => new ArticleRepository(_context);
-```
-
-### 6.5 数据库迁移
+1. **领域层**：`Domain/Article/ArticleEntity.cs`
+2. **应用层**：`Application/Modules/Article/{Contracts,Dtos,Validators,Services}/`
+3. **注册服务**：`Application/DependencyInjection.cs` 添加 `services.AddScoped<IArticleService, ArticleService>();`
+4. **基础设施**：`Infrastructure/Persistence/Article/ArticleConfig.cs` 与仓储实现；`AppDbContext` 添加 `DbSet<ArticleEntity>`；`Infrastructure/DependencyInjection.cs` 注册仓储
+5. **映射**：`Application/Mappings/MappingConfiguration.cs` 增加 DTO ↔ Entity 映射
+6. **控制器**：`Api/Modules/Article/Controllers/ArticlesController.cs`，声明权限码
+7. **权限菜单**：在菜单/种子数据中增加菜单与按钮权限码
+8. **迁移**：
 
 ```bash
-cd Chet.Admin.Api
-dotnet ef migrations add AddArticles \
-  --project ../Chet.Admin.Infrastructure/Chet.Admin.Data \
-  --startup-project .
+cd apps/admin-api
+dotnet ef migrations add AddArticle \
+  --project .\src\Chet.Admin.Infrastructure\Chet.Admin.Infrastructure.csproj \
+  --startup-project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
+
 dotnet ef database update \
-  --project ../Chet.Admin.Infrastructure/Chet.Admin.Data \
-  --startup-project .
+  --project .\src\Chet.Admin.Infrastructure\Chet.Admin.Infrastructure.csproj \
+  --startup-project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 ```
 
-## 7. 测试规范
+9. **测试**：在 `tests/Chet.Admin.UnitTests/Modules/Article` 与 `tests/Chet.Admin.IntegrationTests/Modules/Article` 添加测试。
 
-### 7.1 单元测试
-
-位于 `Chet.Admin.UnitTests`，使用 xUnit + Moq：
-
-```csharp
-public class UserServiceTests
-{
-    private readonly Mock<IUnitOfWork> _unitOfWork = new();
-    private readonly UserService _service;
-
-    public UserServiceTests()
-    {
-        _service = new UserService(_unitOfWork.Object, ...);
-    }
-
-    [Fact]
-    public async Task GetUserByIdAsync_ExistingUser_ReturnsUserDto()
-    {
-        // Arrange / Act / Assert
-    }
-}
-```
-
-运行测试：
+## 7. 常用命令
 
 ```bash
-# 所有单元测试
-dotnet test --filter "Category=Unit" --project Chet.Admin.Tests/Chet.Admin.UnitTests
-
-# 测试覆盖率
-dotnet test --collect:"XPlat Code Coverage" --results-directory ./TestResults
+cd apps/admin-api
+dotnet restore
+dotnet build Chet.Admin.slnx
+dotnet test
+dotnet run --project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
+dotnet run --project .\src\Chet.Admin.Worker\Chet.Admin.Worker.csproj
 ```
 
-### 7.2 集成测试
+## 8. 相关文档
 
-位于 `Chet.Admin.IntegrationTests`，使用 TestServer + In-Memory Database。
-
-## 8. 代码规范
-
-- **命名空间**：PascalCase，与目录结构一致
-- **类 / 方法**：PascalCase（方法动词开头）
-- **变量**：camelCase
-- **异步方法**：以 `Async` 结尾
-- **接口**：以 `I` 开头
-- 遵循 Microsoft C# 编码约定
+- [后端架构](/backend/01-architecture)
+- [配置管理](/backend/02-configuration)
+- [数据库设计](/backend/03-database)
+- [统一响应格式](/backend/09-api-response)

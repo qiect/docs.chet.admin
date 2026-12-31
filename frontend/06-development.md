@@ -457,7 +457,7 @@ const title = $t('page.article.title');
 
 ## 10. 常用命令
 
-在工程根目录 `Chet.Admin.Web/` 执行：
+在工程根目录 `apps/admin-web/` 执行：
 
 ```bash
 # 安装依赖（仅允许 pnpm）

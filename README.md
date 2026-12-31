@@ -37,4 +37,5 @@ VitePress 的 `base` 已配置为 `/docs.chet.admin/`，如需更改部署地址
 
 ## 相关仓库
 
-- [Chet.Admin](https://github.com/qiect/Chet.Admin) — 主仓库（后端 + 前端）
+- [Chet.Admin](https://github.com/qiect/Chet.Admin) — 单体版主仓库（`apps/admin-api` + `apps/admin-web`）
+- [Chet.Admin.Microservices](https://github.com/qiect/Chet.Admin.Microservices) — 微服务版（YARP 网关 + 7 个独立服务 + RabbitMQ + `apps/admin-web`）

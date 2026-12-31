@@ -59,93 +59,63 @@ flowchart TB
 
 ## 二、后端 Dockerfile：多阶段构建
 
-文件位置：`Chet.Admin.Api/Dockerfile`
+文件位置：`apps/admin-api/Dockerfile`
 
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 EXPOSE 8080
-EXPOSE 8443
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes curl \
+    && rm -rf /var/lib/apt/lists/*
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
-COPY ["Chet.Admin.Api/Chet.Admin.Api.csproj", "Chet.Admin.Api/"]
-COPY ["Chet.Admin.Core/Chet.Admin.Contracts/Chet.Admin.Contracts.csproj", "Chet.Admin.Core/Chet.Admin.Contracts/"]
-COPY ["Chet.Admin.Core/Chet.Admin.Domain/Chet.Admin.Domain.csproj", "Chet.Admin.Core/Chet.Admin.Domain/"]
-COPY ["Chet.Admin.Core/Chet.Admin.Shared/Chet.Admin.Shared.csproj", "Chet.Admin.Core/Chet.Admin.Shared/"]
-COPY ["Chet.Admin.Infrastructure/Chet.Admin.Caching/Chet.Admin.Caching.csproj", "Chet.Admin.Infrastructure/Chet.Admin.Caching/"]
-COPY ["Chet.Admin.Infrastructure/Chet.Admin.Configuration/Chet.Admin.Configuration.csproj", "Chet.Admin.Infrastructure/Chet.Admin.Configuration/"]
-COPY ["Chet.Admin.Infrastructure/Chet.Admin.Data/Chet.Admin.Data.csproj", "Chet.Admin.Infrastructure/Chet.Admin.Data/"]
-COPY ["Chet.Admin.Infrastructure/Chet.Admin.Logging/Chet.Admin.Logging.csproj", "Chet.Admin.Infrastructure/Chet.Admin.Logging/"]
-COPY ["Chet.Admin.Application/Chet.Admin.DTOs/Chet.Admin.DTOs.csproj", "Chet.Admin.Application/Chet.Admin.DTOs/"]
-COPY ["Chet.Admin.Application/Chet.Admin.Mapping/Chet.Admin.Mapping.csproj", "Chet.Admin.Application/Chet.Admin.Mapping/"]
-COPY ["Chet.Admin.Application/Chet.Admin.Services/Chet.Admin.Services.csproj", "Chet.Admin.Application/Chet.Admin.Services/"]
-RUN dotnet restore "Chet.Admin.Api/Chet.Admin.Api.csproj"
-COPY . .
-WORKDIR "/src/Chet.Admin.Api"
-RUN dotnet build "Chet.Admin.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "Chet.Admin.Api.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+COPY ["Directory.Build.props", "./"]
+COPY ["Directory.Packages.props", "./"]
+COPY ["global.json", "./"]
+COPY ["src/", "./src/"]
 
-FROM base AS final
+RUN dotnet restore "src/apps/admin-api/apps/admin-api.csproj" \
+    && dotnet restore "src/Chet.Admin.Worker/Chet.Admin.Worker.csproj"
+
+RUN dotnet publish "src/apps/admin-api/apps/admin-api.csproj" \
+    --configuration $BUILD_CONFIGURATION \
+    --output /app/publish-api \
+    --no-restore \
+    /p:UseAppHost=false
+
+RUN dotnet publish "src/Chet.Admin.Worker/Chet.Admin.Worker.csproj" \
+    --configuration $BUILD_CONFIGURATION \
+    --output /app/publish-worker \
+    --no-restore \
+    /p:UseAppHost=false
+
+FROM runtime AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
-
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8080/api/v1/health || exit 1
-
-ENTRYPOINT ["dotnet", "Chet.Admin.Api.dll"]
+COPY --from=build /app/publish-api .
+COPY --from=build /app/publish-worker ./worker
+ENV ASPNETCORE_URLS=http://+:8080
+ENTRYPOINT ["dotnet", "apps/admin-api.dll"]
 ```
 
-### 2.1 三个阶段
+### 2.1 多阶段构建
 
 | 阶段 | 镜像 | 作用 |
 | ---- | ---- | ---- |
-| `base` | `aspnet:10.0` | 运行时基础镜像（小） |
-| `build` | `sdk:10.0` | SDK 镜像（大，含构建工具） |
-| `final` | `base` | 最终运行镜像 |
+| `runtime` | `aspnet:10.0` | 运行时基础镜像（含 `curl` 供健康检查使用） |
+| `build` | `sdk:10.0` | 还原、构建并分别发布 API 与 Worker |
+| `final` | `runtime` | 运行镜像：API 输出在 `/app`，Worker 输出在 `/app/worker` |
 
-**多阶段构建的核心价值**：构建产物进入最终镜像，**SDK 不出现在生产环境**。
+### 2.2 利用 Docker 层缓存
 
-- 最终镜像大小约 **150MB**（不含 SDK 的几 GB）
-- 攻击面更小，更安全
+先复制 `Directory.Build.props`、`Directory.Packages.props`、`global.json` 与 `src/`，再 `dotnet restore`，然后发布；依赖未变化时可以复用还原层缓存。
 
-### 2.2 csproj 先 COPY 再 restore
+### 2.3 健康检查
 
-注意这个细节：
-
-```dockerfile
-COPY ["Chet.Admin.Api/Chet.Admin.Api.csproj", "Chet.Admin.Api/"]
-# ... 其他 csproj
-RUN dotnet restore "Chet.Admin.Api/Chet.Admin.Api.csproj"
-COPY . .
-```
-
-**先 COPY 所有 csproj，再 restore，最后才 COPY 全部源码**。
-
-为什么？利用 Docker 层缓存：
-
-- 只改了源码 → csproj 没变 → restore 层命中缓存，**秒级完成**
-- 改了依赖（csproj 变了）→ 才会重新 restore
-
-如果直接 `COPY . .` 再 restore，每次改一行代码都要重新拉所有 NuGet 包，慢得怀疑人生。
-
-### 2.3 HEALTHCHECK
-
-```dockerfile
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8080/api/v1/health || exit 1
-```
-
-- **每 30 秒**探一次 `/api/v1/health`
-- 超时 10 秒
-- 启动后给 5 秒宽限期
-- 连续 3 次失败标记为 unhealthy
-
-`docker compose` 会根据这个判断容器是否健康，配合 `restart: unless-stopped` 自动恢复。
+容器编排中通过 `curl -f http://localhost:8080/api/v1/health` 探测存活，Compose 已配置健康检查（30 秒间隔、10 秒超时、3 次重试、15 秒启动宽限），配合 `restart: unless-stopped` 自动恢复。
 
 ---
 
@@ -156,12 +126,12 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
 ### 3.1 构建命令
 
 ```bash
-cd Chet.Admin.Web
+cd apps/admin-web
 pnpm install
 pnpm build:antd
 ```
 
-产物在 `Chet.Admin.Web/apps/web-antd/dist/`。
+产物在 `apps/admin-web/apps/web-antd/dist/`。
 
 ### 3.2 环境变量
 
@@ -350,11 +320,9 @@ Vite 构建产物带 hash（`index-abc123.js`），内容变了 hash 就变，�
 
 ## 五、docker-compose 编排
 
-文件位置：`Chet.Admin.Api/docker-compose.yml`：
+文件位置：`apps/admin-api/docker-compose.yml`（完整内容以仓库文件为准），核心结构如下：
 
 ```yaml
-version: '3.8'
-
 services:
   api:
     build:
@@ -363,13 +331,16 @@ services:
     container_name: chet-webapi
     ports:
       - "8080:8080"
-      - "8443:8443"
     environment:
-      - ASPNETCORE_URLS=http://+:8080;https://+:8443
+      - ASPNETCORE_URLS=http://+:8080
       - ASPNETCORE_ENVIRONMENT=Production
       - ConnectionStrings__DefaultConnection=Data Source=/data/Chet.Admin.db
-      - JWT__SECRETKEY=${JWT_SECRET_KEY:-YourSecretKeyForJWTAuthentication1234567890}
-      - Redis__Enabled=false
+      - DataProtection__KeysPath=/data/keys
+      - AppSettings__Storage__UploadsPath=/data/uploads
+      - AppSettings__Jwt__SecretKey=${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env or the shell}
+      - AppSettings__Redis__Enabled=${REDIS_ENABLED:-false}
+      - AppSettings__Redis__ConnectionString=redis:6379
+      - AllowedHosts=${ALLOWED_HOSTS:-localhost;127.0.0.1}
     volumes:
       - app-data:/data
       - logs-data:/app/logs
@@ -382,6 +353,30 @@ services:
     restart: unless-stopped
     networks:
       - app-network
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chet-worker
+    working_dir: /app/worker
+    entrypoint: ["dotnet", "Chet.Admin.Worker.dll"]
+    environment:
+      - DOTNET_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Data Source=/data/Chet.Admin.db
+      - Worker__AuditCleanup__Enabled=${WORKER_AUDIT_CLEANUP_ENABLED:-true}
+      - AppSettings__Redis__Enabled=${REDIS_ENABLED:-false}
+      - AppSettings__Redis__ConnectionString=redis:6379
+    volumes:
+      - app-data:/data
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-network
+    profiles:
+      - with-worker
 
   redis:
     image: redis:7-alpine
@@ -417,74 +412,48 @@ networks:
 
 ### 5.1 关键设计点
 
-**环境变量覆盖配置**：
+**环境变量覆盖配置**：ASP.NET Core 的环境变量自动覆盖 `appsettings.json`，`__` 表示层级：
 
-```yaml
-environment:
-  - ConnectionStrings__DefaultConnection=Data Source=/data/Chet.Admin.db
-  - JWT__SECRETKEY=${JWT_SECRET_KEY:-YourSecretKeyForJWTAuthentication1234567890}
-  - Redis__Enabled=false
-```
-
-ASP.NET Core 的环境变量会**自动覆盖 appsettings.json**，分隔符 `__` 表示层级。
-
-- `ConnectionStrings__DefaultConnection` → 覆盖 `ConnectionStrings:DefaultConnection`
-- `JWT__SECRETKEY` → 覆盖 `Jwt:SecretKey`
-- **`Redis__Enabled=false`**：默认不用 Redis，开箱即用
+- `ConnectionStrings__DefaultConnection` → `ConnectionStrings:DefaultConnection`
+- `AppSettings__Jwt__SecretKey` → `AppSettings:Jwt:SecretKey`（Compose 中从 `.env` 的 `JWT_SECRET_KEY` 注入）
+- `AppSettings__Redis__Enabled` → `AppSettings:Redis:Enabled`
+- `AppSettings__Storage__UploadsPath`、`DataProtection__KeysPath` 指向 `/data` 持久化卷
 
 **数据持久化**：
 
 ```yaml
 volumes:
-  - app-data:/data          # SQLite 数据库文件
-  - logs-data:/app/logs      # Serilog 日志
-  - redis-data:/data         # Redis 持久化
+  - app-data:/data       # SQLite 数据库、DataProtection 密钥、上传文件
+  - logs-data:/app/logs  # Serilog 日志
+  - redis-data:/data     # Redis 持久化
 ```
 
-容器删了，数据还在。
-
-**Redis 可选**：
-
-```yaml
-redis:
-  profiles:
-    - with-redis
-```
-
-`profiles` 表示这个服务**默认不启动**，需要时显式指定：
+**可选服务（profiles）**：
 
 ```bash
-# 不带 Redis（默认）
-docker compose up -d
-
-# 带 Redis
-docker compose --profile with-redis up -d
-```
-
-**重启策略**：
-
-```yaml
-restart: unless-stopped
-```
-
-- 容器崩溃 → 自动重启
-- 你手动 `docker stop` → 不会重启
-- 服务器重启 → 自动恢复服务
-
-### 5.2 启动顺序
-
-```bash
-# 构建 + 启动
+# 默认：只启动 API
 docker compose up -d --build
 
-# 查看日志
-docker compose logs -f api
+# 启动 Worker（定时清理审计日志）
+docker compose --profile with-worker up -d --build
 
-# 停止
-docker compose down
+# 启动 Redis
+docker compose --profile with-redis up -d --build
 
-# 停止并删除数据（小心！）
-docker compose down -v
+# 同时启动 Worker 与 Redis
+docker compose --profile with-worker --profile with-redis up -d --build
+```
+
+**重启策略**：`restart: unless-stopped`（异常自动重启，手动停止不重启）。
+
+### 5.2 常用命令
+
+```bash
+docker compose up -d --build       # 构建并启动
+docker compose ps                  # 查看容器与健康状态
+docker compose logs -f api         # 查看 API 日志
+docker compose down                # 停止
+docker compose down -v             # 停止并删除数据卷（谨慎）
 ```
 
 ---
@@ -522,7 +491,7 @@ cd Chet.Admin
 
 ### 6.3 配置环境变量
 
-在 `Chet.Admin.Api/` 目录下创建 `.env` 文件：
+在 `apps/admin-api/` 目录下创建 `.env` 文件：
 
 ```bash
 # JWT 密钥（至少 32 字符，生产环境必改！）
@@ -537,7 +506,7 @@ JWT_SECRET_KEY=YourSuperSecretKeyForJWTAuthentication_AtLeast_32_Chars
 ### 6.4 构建前端
 
 ```bash
-cd Chet.Admin.Web
+cd apps/admin-web
 pnpm install
 pnpm build:antd
 ```
@@ -555,7 +524,7 @@ sudo cp -r apps/web-antd/dist/* /usr/share/nginx/html/
 ### 6.5 启动后端
 
 ```bash
-cd Chet.Admin.Api
+cd apps/admin-api
 
 # 构建并启动
 docker compose up -d --build
@@ -592,7 +561,7 @@ sudo nginx -s reload
 set -e
 
 echo "▶ 构建前端..."
-cd Chet.Admin.Web
+cd apps/admin-web
 pnpm install
 pnpm build:antd
 
@@ -601,7 +570,7 @@ sudo rm -rf /usr/share/nginx/html/*
 sudo cp -r apps/web-antd/dist/* /usr/share/nginx/html/
 
 echo "▶ 构建并启动后端..."
-cd ../Chet.Admin.Api
+cd ../admin-api
 docker compose up -d --build
 
 echo "▶ 重载 Nginx..."
@@ -633,7 +602,7 @@ chmod +x deploy.sh
 - ✅ **HTTPS**：用 Let's Encrypt 申请免费证书
 - ✅ **数据库密码**：强密码，不暴露在公网
 - ✅ **防火墙**：只开放 80/443，**不暴露 8080/6379 到公网**
-- ✅ **CORS**：生产环境限制 `allowedHosts`
+- ✅ **CORS**：生产环境限制 `AllowedHosts` 与 `Cors:AllowedOrigins`
 - ✅ **限流**：开启 API 限流防暴力破解
 
 ### 7.2 HTTPS 配置
@@ -762,7 +731,7 @@ location /uploads/ {
 
 勉强够，但建议 2GB 起步。可以：
 
-- 关闭 Redis（`Redis__Enabled=false`）
+- 关闭 Redis（`AppSettings__Redis__Enabled=false`）
 - 限制 .NET 内存：`DOTNET_GCHeapHardLimit=1g`
 - 用 swap 临时缓解
 

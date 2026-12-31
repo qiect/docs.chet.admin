@@ -4,9 +4,9 @@
 
 系统采用 EF Core 作为 ORM，通过 Code First 模式管理数据库：
 
-- **开发环境**：SQLite（数据库文件 `Chet.Admin.db`，启动自动创建）
+- **开发环境**：SQLite（默认数据库文件 `data/Chet.Admin.db`，相对 API 运行目录，启动自动创建）
 - **生产环境**：PostgreSQL（推荐）
-- **数据库上下文**：`AppDbContext`（位于 `Chet.Admin.Data` 项目）
+- **数据库上下文**：`AppDbContext`（位于 `apps/admin-api/src/Chet.Admin.Infrastructure/Persistence/AppDbContext.cs`）
 
 实体配置通过 Fluent API 在 `Data/{Module}/{Entity}Config.cs` 中定义，启动时自动迁移并写入种子数据。
 
@@ -275,22 +275,22 @@ erDiagram
 
 ```bash
 # 进入后端目录
-cd Chet.Admin.Api
+cd apps/admin-api
 
 # 生成新迁移
 dotnet ef migrations add <迁移名称> \
-  --project Chet.Admin.Infrastructure/Chet.Admin.Data \
-  --startup-project Chet.Admin.Api
+  --project .\src\Chet.Admin.Infrastructure\Chet.Admin.Infrastructure.csproj \
+  --startup-project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 
 # 应用迁移到数据库
 dotnet ef database update \
-  --project Chet.Admin.Infrastructure/Chet.Admin.Data \
-  --startup-project Chet.Admin.Api
+  --project .\src\Chet.Admin.Infrastructure\Chet.Admin.Infrastructure.csproj \
+  --startup-project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 
 # 移除最后一个迁移
 dotnet ef migrations remove \
-  --project Chet.Admin.Infrastructure/Chet.Admin.Data \
-  --startup-project Chet.Admin.Api
+  --project .\src\Chet.Admin.Infrastructure\Chet.Admin.Infrastructure.csproj \
+  --startup-project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 ```
 
 > 启动时 `DatabaseConfiguration` 会自动执行 `EnsureCreated` / 迁移并写入种子数据，开发环境通常无需手动执行迁移命令。
@@ -309,7 +309,7 @@ dotnet ef migrations remove \
 }
 ```
 
-2. 在 `Chet.Admin.Data.csproj` 中引用 PostgreSQL EF Core 提供程序
+2. 在 `Chet.Admin.Infrastructure.csproj` 中引用 PostgreSQL EF Core 提供程序
 
 3. 在 `DatabaseConfiguration.cs` 中将 `UseSqlite` 替换为 `UseNpgsql`
 

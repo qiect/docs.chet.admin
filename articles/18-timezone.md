@@ -81,13 +81,13 @@ Chet.Admin 的时间方案就四步：
 
 ## 三、自定义 UtcDateTimeJsonConverter
 
-核心代码位于 `Chet.Admin.Core/Chet.Admin.Shared/Api/UtcDateTimeJsonConverter.cs`：
+核心代码位于 `apps/admin-api/src/Chet.Admin.Api/Converters/UtcDateTimeJsonConverter.cs`：
 
 ```csharp
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Chet.Admin.Shared.Api;
+namespace Chet.Admin.Api.Converters;
 
 /// <summary>
 /// DateTime JSON 转换器：统一把 DateTime 当作 UTC 输出，确保序列化结果带 "Z" 后缀。
@@ -142,7 +142,7 @@ public class UtcDateTimeJsonConverter : JsonConverter<DateTime>
 
 ### 3.3 为什么放在 Shared 层
 
-`UtcDateTimeJsonConverter` 位于 **`Chet.Admin.Shared`** 层：
+`UtcDateTimeJsonConverter` 位于 **`Chet.Admin.Api`（`Converters` 目录）** 层：
 
 - **Shared 层零依赖**，任何层都能引用
 - Api 层（注册 Converter）和 Application 层（DTO 序列化）都能用到

@@ -53,13 +53,15 @@
 `appsettings.json`：
 
 ```json
-"Jwt": {
-  "Enabled": true,
-  "SecretKey": "YourSecretKeyForJWTAuthentication1234567890",
-  "Issuer": "Chet.Admin",
-  "Audience": "Chet.Admin",
-  "AccessTokenExpirationInMinutes": 30,
-  "RefreshTokenExpirationDays": 7
+"AppSettings": {
+  "Jwt": {
+    "Enabled": true,
+    "SecretKey": "YourSecretKeyForJWTAuthentication1234567890",
+    "Issuer": "Chet.Admin",
+    "Audience": "Chet.Admin",
+    "AccessTokenExpirationInMinutes": 30,
+    "RefreshTokenExpirationDays": 7
+  }
 }
 ```
 
@@ -957,7 +959,7 @@ GET /api/v1/auth/captcha
 ### 机制
 
 - **登录接口**：每 IP 每分钟 5 次
-- **注册接口**：每 IP 每分钟 10 次
+- **验证码接口**：每 IP 每分钟 30 次
 - **超限返回 429**
 
 ### 实现
@@ -993,8 +995,10 @@ openssl rand -base64 64
 填到 `appsettings.json`：
 
 ```json
-"Jwt": {
-  "SecretKey": "你生成的64位随机字符串..."
+"AppSettings": {
+  "Jwt": {
+    "SecretKey": "你生成的64位随机字符串..."
+  }
 }
 ```
 
@@ -1010,7 +1014,7 @@ flowchart TB
     S2 --> S3["2. 客户端提交登录<br/>POST /api/v1/auth/login<br/>email, password, captchaId, captchaCode"]
     S3 --> S4{"3. 限流检查<br/>IP 是否超过 5 次/分钟?"}
     S4 -->|Yes| S4a["429"]
-    S4 -->|No| S5{"4. 验证码检查<br/>（失败 3 次后启用）<br/>验证码对不对?"}
+    S4 -->|No| S5{"4. 验证码检查<br/>（启用验证码时必填）<br/>验证码对不对?"}
     S5 -->|No| S5a["失败次数 +1"]
     S5 -->|Yes| S6{"5. 账户锁定检查<br/>LockedUntil > Now?"}
     S6 -->|Yes| S6a["返回剩余锁定时间"]
@@ -1046,7 +1050,7 @@ flowchart TB
     subgraph AuthService["AuthService"]
         direction LR
         AS1["登录"]
-        AS2["注册"]
+        AS2["验证码"]
         AS3["刷新 Token"]
     end
     subgraph Services["JwtService + PasswordService"]

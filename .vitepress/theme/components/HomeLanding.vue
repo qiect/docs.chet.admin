@@ -162,7 +162,7 @@ const link = (path: string) => withBase(path)
               </svg>
             </div>
             <h3>企业级架构<span>→</span></h3>
-            <p>.NET 10 + EF Core + DDD，前端 Vben Admin Monorepo，职责清晰、易于维护。</p>
+            <p>.NET 10 + EF Core 10 + Mapster + Clean Architecture/DDD，前端 Vben Admin 5.7 Monorepo，职责清晰、易于维护。</p>
           </a>
           <a class="ca-feature" :href="link('/modules/permission')">
             <div class="ca-feature-icon">
@@ -212,6 +212,19 @@ const link = (path: string) => withBase(path)
             </div>
             <h3>开箱即用<span>→</span></h3>
             <p>内置种子数据启动即可登录，Docker Compose 一键部署后端与缓存。</p>
+          </a>
+          <a class="ca-feature" :href="link('/guide/microservices')">
+            <div class="ca-feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                <path d="M10 6.5h4M6.5 10v4M17.5 10v4M10 17.5h4" />
+              </svg>
+            </div>
+            <h3>微服务版本<span>→</span></h3>
+            <p>另提供独立仓库的微服务模板：YARP 网关 + 7 个独立服务 + Outbox/Inbox + RabbitMQ，契约与单体版一致。</p>
           </a>
         </div>
       </div>

@@ -17,7 +17,7 @@ app.UseMiddleware<OnlineUserTrackingMiddleware>();         // 刷新在线用户
 
 ## 2. Serilog 配置：SerilogConfiguration
 
-`Chet.Admin.Api/Configurations/SerilogConfiguration.cs` 负责初始化 Serilog，核心逻辑：
+`apps/admin-api/src/Chet.Admin.Api/Configurations/SerilogConfiguration.cs` 负责初始化 Serilog，核心逻辑：
 
 - 清除默认日志提供程序，避免重复输出。
 - 从 `appsettings.json` 的 `Serilog` 段读取基础配置。
@@ -150,7 +150,7 @@ public async Task InvokeAsync(HttpContext context)
 }
 ```
 
-`LogContextHelper`（位于 `Chet.Admin.Logging`）封装了 `LogContext.PushProperty`，提供 `WithUser`、`WithRequest`、`WithProperty`、`WithProperties` 方法，返回 `IDisposable` 配合 `using` 自动清理。
+`LogContextHelper`（位于 `Chet.Admin.Infrastructure/Logging`）封装了 `LogContext.PushProperty`，提供 `WithUser`、`WithRequest`、`WithProperty`、`WithProperties` 方法，返回 `IDisposable` 配合 `using` 自动清理。
 
 ## 5. 审计日志中间件：AuditLogMiddleware
 
@@ -201,7 +201,7 @@ _ = Task.Run(async () =>
 
 ## 6. 审计日志存储：AuditLogEntity
 
-`Chet.Admin.Domain/Audit/AuditLogEntity.cs` 定义审计日志实体，通过 EF Core 持久化到 `AuditLogs` 表：
+`Chet.Admin.Domain/Audit/AuditLogEntity.cs`（项目位于 `apps/admin-api/src/Chet.Admin.Domain/Audit/`） 定义审计日志实体，通过 EF Core 持久化到 `AuditLogs` 表：
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
@@ -228,7 +228,7 @@ _ = Task.Run(async () =>
 审计日志通过 `AuditLogsController` 暴露分页查询接口（需认证）：
 
 ```
-GET /api/v{version}/audit-logs/paged
+GET /api/v{version}/auditlogs/paged
 ```
 
 支持的查询参数：
@@ -246,7 +246,7 @@ GET /api/v{version}/audit-logs/paged
 `AuditLogService.GetPagedAuditLogsAsync` 支持上述全部过滤条件，按 `OperatedAt` 倒序返回。另提供清理接口：
 
 ```
-DELETE /api/v{version}/audit-logs/clear?before={datetime}
+DELETE /api/v{version}/auditlogs/clear?before={datetime}
 ```
 
 调用 `ClearBeforeAsync` 删除指定时间之前的审计记录。

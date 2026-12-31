@@ -14,131 +14,63 @@
 - 🔐 失败几次锁定？锁定多久？
 - 🔐 Token 过期了怎么无感刷新？被偷了怎么办？
 - 🔐 密码用了 90 天，怎么强制用户改？
-- 🔐 验证码什么时候弹？滑块还是图形？
+- 🔐 登录验证码如何校验？滑块与图形验证码如何配合？
 
 **Chet.Admin** 的认证模块把这些问题都覆盖了，今天咱们一个个拆开看。
 
 ---
 
-## 一、注册流程：从校验到入库 📝
+## 一、账号来源与密码规范 📝
 
-### 1.1 RegisterDto：注册入参
+Chet.Admin **不提供公开自助注册**，账号统一由管理员在「用户管理」中创建，避免内部系统被任意注册。
 
-注册只需要 3 个字段：
+### 1.1 UserCreateDto：管理员创建用户入参
 
 ```csharp
-public class RegisterDto
+public class UserCreateDto
 {
-    /// 用户显示名称
     public required string Name { get; set; }
-
-    /// 邮箱地址（登录凭证，唯一）
-    public required string Email { get; set; }
-
-    /// 登录密码（建议 12+ 字符）
+    public required string Email { get; set; }        // 唯一登录凭证
     public required string Password { get; set; }
+    public int? DepartmentId { get; set; }
+    public List<int>? RoleIds { get; set; }
 }
 ```
 
-> 💡 **设计取舍**：注册字段尽量少，降低用户门槛。**邮箱作为唯一登录凭证**，后续不可修改（防止账号被换邮箱顶替）。
+> 💡 创建用户时 `MustChangePassword = true`，新用户首次登录后会被强制改密（`PUT /api/v1/auth/force-change-password`）。
 
-### 1.2 密码强度校验：BCrypt + 6 位下限
+### 1.2 密码哈希与策略：BCrypt + 可配置策略
 
-密码哈希由 `PasswordService` 完成，用的是 **BCrypt** 算法：
+密码哈希由 `PasswordService` 完成，使用 **BCrypt** 算法（工作因子 12，约 250ms）：
 
 ```csharp
 public class PasswordService : IPasswordService
 {
-    /// 工作因子：2^12 = 4096 轮迭代，约 250ms
     private const int WorkFactor = 12;
 
     public string Hash(string password)
     {
         if (string.IsNullOrWhiteSpace(password))
             throw new ArgumentException("Password cannot be empty", nameof(password));
-
-        // 强制下限：6 位
         if (password.Length < 6)
             throw new ArgumentException("Password must be at least 6 characters", nameof(password));
 
-        return global::BCrypt.Net.BCrypt.HashPassword(password, WorkFactor);
+        return BCrypt.Net.BCrypt.HashPassword(password, WorkFactor);
     }
 
     public bool Verify(string password, string hash)
     {
         if (string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(hash))
             return false;
-
-        try
-        {
-            return global::BCrypt.Net.BCrypt.Verify(password, hash);
-        }
-        catch
-        {
-            // 异常不外泄，统一返回 false
-            return false;
-        }
+        try { return BCrypt.Net.BCrypt.Verify(password, hash); }
+        catch { return false; }
     }
 }
 ```
 
-**为什么选 BCrypt + 工作因子 12？**
+密码长度与复杂度要求由 `AppSettings:PasswordPolicy` 控制，`PasswordService.Validate` 会在创建用户、修改密码、重置密码时执行校验。
 
-| 工作因子 | 耗时 | 推荐场景 |
-| ---- | ---- | ---- |
-| 10 | ~100ms | 2010 年标准 |
-| 11 | ~200ms | 一般应用 |
-| **12** | **~250ms** | **Chet.Admin 默认（2024 推荐）** |
-| 14 | ~1000ms | 高安全要求 |
-
-> 🎯 BCrypt 的精髓：**内置盐值** + **自适应成本**。每年评估是否调高 WorkFactor，无需改业务代码就能抗硬件升级。
-
-### 1.3 AuthService.RegisterAsync
-
-注册业务流程：
-
-```csharp
-public async Task RegisterAsync(RegisterDto registerDto)
-{
-    _logger.LogInformation("User registration attempt: {Email}", registerDto.Email);
-
-    // 1. 检查邮箱是否已存在
-    var existingUser = await _unitOfWork.Users.GetByEmailAsync(registerDto.Email);
-    if (existingUser != null)
-    {
-        throw new BadRequestException("Email already exists");
-    }
-
-    using var transaction = await _unitOfWork.BeginTransactionAsync();
-    try
-    {
-        // 2. DTO 映射为实体
-        var user = _mapper.Map<UserEntity>(registerDto);
-
-        // 3. 密码哈希（不能用明文）
-        user.PasswordHash = _passwordService.Hash(registerDto.Password);
-
-        // 4. 记录密码修改时间（用于密码过期判断）
-        user.PasswordChangedAt = DateTime.UtcNow;
-        user.MustChangePassword = false;
-
-        // 5. 入库
-        await _unitOfWork.Users.AddAsync(user);
-        await _unitOfWork.CommitAsync();
-    }
-    catch (Exception ex)
-    {
-        _logger.LogError(ex, "Registration failed for: {Email}", registerDto.Email);
-        await _unitOfWork.RollbackAsync();
-        throw;
-    }
-}
-```
-
-<!-- 注册流程图 -->
-![注册流程](/screenshots/register-flow.svg)
-
----
+> 🎯 BCrypt 的内置盐值与自适应成本让泄露数据库也难以反推密码；工作因子可按安全要求评估调整。
 
 ## 二、登录流程：验证码 → 锁定 → 签发令牌 🚪
 
@@ -150,7 +82,7 @@ public class LoginDto
     public required string Email { get; set; }
     public required string Password { get; set; }
 
-    /// 验证码ID（失败 3 次后必填）
+    /// 验证码ID（启用验证码时必填）
     public string? CaptchaId { get; set; }
 
     /// 验证码内容
@@ -825,17 +757,25 @@ public class UserInfoDto
 
 ```json
 {
-  "Jwt": {
-    "Enabled": true,
-    "SecretKey": "your-256-bit-secret-key-...",
-    "Issuer": "Chet.Admin",
-    "Audience": "Chet.Admin.Client",
-    "AccessTokenExpirationMinutes": 30,
-    "RefreshTokenExpirationDays": 7
-  },
-  "PasswordPolicy": {
-    "ExpirationDays": 90,
-    "MinLength": 6
+  "AppSettings": {
+    "Jwt": {
+      "Enabled": true,
+      "SecretKey": "YourSecretKeyForJWTAuthentication1234567890",
+      "Issuer": "Chet.Admin",
+      "Audience": "Chet.Admin",
+      "AccessTokenExpirationInMinutes": 30,
+      "RefreshTokenExpirationDays": 7
+    },
+    "PasswordPolicy": {
+      "ExpirationDays": 90,
+      "MinLength": 6,
+      "RequireUppercase": false,
+      "RequireLowercase": false,
+      "RequireDigit": false,
+      "RequireSpecialChar": false
+    },
+    "Captcha": { "Enabled": true },
+    "LoginLockout": { "MaxFailCount": 5, "LockMinutes": 15 }
   }
 }
 ```

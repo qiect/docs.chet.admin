@@ -21,7 +21,6 @@ description: 准备好环境，启动前后端，联调登录——跟着这篇�
 ### 1.1 安装 pnpm
 
 ```bash
-# 通过 corepack 启用 pnpm
 npm i -g corepack
 corepack enable
 ```
@@ -29,7 +28,7 @@ corepack enable
 ## 2. 获取代码
 
 ```bash
-git clone <仓库地址> Chet.Admin
+git clone https://github.com/qiect/Chet.Admin.git Chet.Admin
 cd Chet.Admin
 ```
 
@@ -37,8 +36,8 @@ cd Chet.Admin
 
 ```
 Chet.Admin/
-├── Chet.Admin.Api/    # 后端
-└── Chet.Admin.Web/    # 前端
+├── apps/admin-api/    # 后端 .NET 10 解决方案（Clean Architecture）
+└── apps/admin-web/    # 前端 Vben Admin 5.7 Monorepo
 ```
 
 ## 3. 启动后端
@@ -46,21 +45,22 @@ Chet.Admin/
 ### 3.1 还原依赖
 
 ```bash
-cd Chet.Admin.Api
+cd apps/admin-api
 dotnet restore
 ```
 
 ### 3.2 启动服务
 
 ```bash
-dotnet run --project Chet.Admin.Api
+dotnet run --project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 ```
 
 启动成功后：
 
-- API 服务运行在 **http://localhost:5000**
+- API 服务运行在 **http://localhost:5000**（HTTPS：https://localhost:5001）
 - Swagger UI：访问 **http://localhost:5000/swagger**（根路径 `/` 会自动重定向到此）
-- 首次启动会自动创建 SQLite 数据库 `Chet.Admin.db` 并写入种子数据
+- 首次启动会自动创建 SQLite 数据库 `data/Chet.Admin.db`（位于 API 项目运行目录）并写入种子数据
+- `Development` / `Testing` 环境默认写入种子数据；`Production` 默认不写入，可显式设置 `Seed__Enabled=true`
 
 > 后端代码内置 JWT 配置，开发环境无需额外配置即可运行。
 
@@ -69,15 +69,16 @@ dotnet run --project Chet.Admin.Api
 默认情况下数据库会在启动时自动创建。如需手动管理迁移：
 
 ```bash
+# 在 apps/admin-api 目录下执行
 # 生成新迁移
 dotnet ef migrations add MigrationName \
-  --project Chet.Admin.Infrastructure/Chet.Admin.Data \
-  --startup-project Chet.Admin.Api
+  --project .\src\Chet.Admin.Infrastructure\Chet.Admin.Infrastructure.csproj \
+  --startup-project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 
 # 更新数据库
 dotnet ef database update \
-  --project Chet.Admin.Infrastructure/Chet.Admin.Data \
-  --startup-project Chet.Admin.Api
+  --project .\src\Chet.Admin.Infrastructure\Chet.Admin.Infrastructure.csproj \
+  --startup-project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 ```
 
 ## 4. 启动前端
@@ -85,7 +86,7 @@ dotnet ef database update \
 ### 4.1 安装依赖
 
 ```bash
-cd Chet.Admin.Web
+cd apps/admin-web
 pnpm install
 ```
 
@@ -99,7 +100,7 @@ pnpm dev:antd
 启动成功后：
 
 - 前端运行在 **http://localhost:5666**
-- Vite 开发服务器会自动把 `/api` 请求代理到后端 `http://localhost:5000`
+- Vite 开发服务器会自动把 `/api` 与 `/uploads` 请求代理到后端 `http://localhost:5000`
 
 ### 4.3 构建生产包
 
@@ -113,7 +114,7 @@ pnpm preview
 
 ## 5. 访问系统
 
-### 5.1 默认管理员账号
+### 5.1 默认账号
 
 浏览器打开 **http://localhost:5666**，使用默认账号登录：
 
@@ -122,7 +123,7 @@ pnpm preview
 | 邮箱 | `admin@example.com` |
 | 密码 | `Admin@123` |
 
-> 首次登录如遇异常，建议按 `Ctrl+Shift+Delete` 清除浏览器 localStorage 后重试。
+> 登录需要图形验证码（`AppSettings:Captcha:Enabled=true` 时）。首次登录如遇异常，建议按 `Ctrl+Shift+Delete` 清除浏览器 localStorage 后重试。
 
 ### 5.2 访问 API 文档
 
@@ -134,7 +135,7 @@ pnpm preview
 
 ### 6.1 代理配置
 
-前端通过 Vite 代理转发 API 请求，配置位于 `Chet.Admin.Web/apps/web-antd/vite.config.ts`：
+前端通过 Vite 代理转发 API 请求，配置位于 `apps/admin-web/apps/web-antd/vite.config.ts`：
 
 ```ts
 server: {
@@ -143,6 +144,10 @@ server: {
       changeOrigin: true,
       target: 'http://localhost:5000',  // 后端地址
       ws: true,
+    },
+    '/uploads': {
+      changeOrigin: true,
+      target: 'http://localhost:5000',
     },
   },
 },
@@ -158,25 +163,18 @@ server: {
 
 ### Q: 后端启动报错 "无法连接数据库"？
 
-A: 开发环境使用 SQLite，数据库文件 `Chet.Admin.Api/Chet.Admin.Api/Chet.Admin.db` 会在首次启动自动创建。如遇异常，删除该文件及 `-shm`、`-wal` 后缀文件后重启。
+A: 开发环境使用 SQLite，数据库文件默认位于 `apps/admin-api/src/Chet.Admin.Api/data/Chet.Admin.db`，会在首次启动自动创建。如遇异常，删除该文件及 `-shm`、`-wal` 后缀文件后重启。
 
 ### Q: 前端登录提示 401 或 "网络错误"？
 
-A: 请确认后端已启动且监听在 `http://localhost:5000`。检查 `vite.config.ts` 中的代理 target 是否与后端端口一致。
+A: 检查后端是否运行在 `http://localhost:5000`、`vite.config.ts` 的代理地址是否正确、浏览器是否清除了旧 localStorage（含旧 namespace / 旧 token）。
 
-### Q: Swagger 无法访问？
+### Q: pnpm 安装依赖失败？
 
-A: Swagger 仅在开发环境启用。确认 `ASPNETCORE_ENVIRONMENT` 环境变量为 `Development`（`launchSettings.json` 已默认配置）。
+A: 确认 Node.js 为 22.18+ 或 24+、pnpm 为 11+，并检查仓库根目录 `.npmrc` 与镜像源配置。
 
-### Q: pnpm install 失败？
+### Q: 后端日志文件在哪里？
 
-A: 前端要求 Node.js 22.18+ 与 pnpm 11+。可通过 `corepack enable` 启用 pnpm，或运行 `pnpm env use --global 22` 切换 Node 版本。
+A: API 项目运行目录下的 `logs/log-YYYYMMDD.txt`（JSON 结构化日志，按天滚动，保留 7 天）。
 
-### Q: 如何启用 Redis 缓存？
-
-A: 修改 `appsettings.json` 中 `AppSettings.Redis.Enabled` 为 `true`，并配置 `ConnectionString`。后端在 Redis 不可用时会自动降级为 NoOp 缓存，不影响运行。
-
-## 8. 延伸阅读
-
-- [快速上手（系列文章）](/articles/02-quick-start) — 更详尽的环境准备与首次运行教程
-- [项目重命名](/guide/rename) — 把代码 clone 下来后，建议先改成自己项目的名字
+更多细节与微服务版本介绍见 [微服务版本](/guide/microservices) 与 [部署指南](/guide/deployment)。

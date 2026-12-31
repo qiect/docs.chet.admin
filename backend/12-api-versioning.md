@@ -18,7 +18,7 @@ Chet.Admin 后端内置 API 版本控制机制，基于 `Microsoft.AspNetCore.Mv
 
 ## 3. 配置实现
 
-版本控制配置位于 `Chet.Admin.Api/Configurations/ApiVersionConfiguration.cs`，在 `Program.cs` 启动时注册：
+版本控制配置位于 `apps/admin-api/src/Chet.Admin.Api/Configurations/ApiVersionConfiguration.cs`，在 `Program.cs` 启动时注册：
 
 ```csharp
 builder.Services.ConfigureApiVersioning();
@@ -94,7 +94,7 @@ public class UsersController : ControllerBase
 
 ## 5. Swagger 多版本文档
 
-Swagger 配置位于 `Chet.Admin.Api/Configurations/SwaggerConfiguration.cs`，通过 `IApiVersionDescriptionProvider` 动态为每个版本生成独立的 Swagger 文档：
+Swagger 配置位于 `apps/admin-api/src/Chet.Admin.Api/Configurations/SwaggerConfiguration.cs`，通过 `IApiVersionDescriptionProvider` 动态为每个版本生成独立的 Swagger 文档：
 
 ```csharp
 public static void ConfigureSwaggerUI(this WebApplication app)

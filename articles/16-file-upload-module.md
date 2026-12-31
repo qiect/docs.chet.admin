@@ -402,7 +402,7 @@ public async Task<(List<FileDto> items, int total)> GetListAsync(int pageNumber,
 }
 ```
 
-**手动映射 DTO**，没用 AutoMapper，因为字段一一对应，直接写更清晰。
+**手动映射 DTO**，未额外配置 Mapster 映射，因为字段一一对应直接写更清晰。
 
 ---
 

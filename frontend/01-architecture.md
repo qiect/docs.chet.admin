@@ -6,7 +6,7 @@ description: Vben Admin Monorepo 的整体设计：应用划分、动态路由�
 
 ## 1. 架构概述
 
-Chet.Admin 前端位于 `Chet.Admin.Web/`，是基于 **[Vben Admin v5.7](https://vben.pro)** 的 pnpm Monorepo 工程，采用前后端分离架构。业务开发集中在主应用 `apps/web-antd`（Ant Design Vue 技术栈），后端通过 RESTful API 提供服务。
+Chet.Admin 前端位于 `apps/admin-web/`，是基于 **[Vben Admin v5.7](https://vben.pro)** 的 pnpm Monorepo 工程，采用前后端分离架构。业务开发集中在主应用 `apps/web-antd`（Ant Design Vue 技术栈），后端通过 RESTful API 提供服务。
 
 工程根 `package.json` 中明确声明：
 
@@ -29,10 +29,9 @@ Chet.Admin 前端位于 `Chet.Admin.Web/`，是基于 **[Vben Admin v5.7](https:
 ### 1.2 Monorepo 顶层结构
 
 ```tree
-Chet.Admin.Web/
+apps/admin-web/
 ├── apps/                # 业务应用
-│   ├── web-antd/        # 主应用（Ant Design Vue）
-│   └── backend-mock/    # Nitro Mock 服务
+│   └── web-antd/        # 主应用（Ant Design Vue）
 ├── internal/            # 内部工具包（不发布）
 │   ├── lint-configs/    # ESLint / Oxlint / Stylelint / Commitlint
 │   ├── node-utils/      # Node 端工具函数（vsh 命令）
@@ -40,10 +39,10 @@ Chet.Admin.Web/
 │   ├── tsconfig/        # TS 配置分层（base/web/library/node）
 │   └── vite-config/     # Vite 构建配置封装
 ├── packages/            # 可复用包
-│   ├── @core/           # 核心包（design/icons/shared/typings/composables/preferences/ui-kit）
-│   ├── effects/         # 副作用包（access/common-ui）
-│   └── constants/       # 全局常量
-├── playground/          # 框架示例与演示
+│   ├── @core/           # 核心包（base/composables/preferences/ui-kit）
+│   ├── effects/         # 副作用包（access/common-ui/hooks/layouts/plugins/request）
+│   └── icons / locales / preferences / stores / styles / types / utils 等
+├── scripts/             # 构建与命令行工具
 ├── package.json
 ├── pnpm-workspace.yaml
 └── turbo.json
@@ -71,7 +70,7 @@ Chet.Admin.Web/
 ### 3.1 apps/ —— 业务应用
 
 - **`apps/web-antd`**：主应用，业务代码全部位于 `src/` 下，是日常开发的唯一入口
-- **`apps/backend-mock`**：基于 [Nitro](https://nitro.build/) 的本地 Mock 服务，开发期可通过 `VITE_NITRO_MOCK=true` 启用，本项目默认关闭（直接对接真实后端）
+- 本项目已移除/不启用 Mock 服务，开发环境直接对接真实后端（`VITE_NITRO_MOCK=false`）
 
 ### 3.2 internal/ —— 内部工具包
 

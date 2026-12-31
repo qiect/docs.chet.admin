@@ -10,7 +10,7 @@ Chet.Admin 后端基于 .NET 10 + ASP.NET Core 构建企业级 RBAC 权限管理
 | 密码安全 | `PasswordService` | BCrypt 哈希（工作因子 12），恒定时间比较 |
 | 登录保护 | `AuthController`、`CaptchaService` | 失败锁定、密码过期强制改密、图形验证码 |
 | 令牌吊销 | `IOnlineUserService` | 基于 `nbf` 的黑名单机制，支持强制下线 |
-| 请求限流 | `RateLimitingMiddleware` | 登录/注册接口 IP 维度滑动窗口限流 |
+| 请求限流 | `RateLimitingMiddleware` | 登录/验证码接口 IP 维度滑动窗口限流 |
 | 跨域控制 | `CorsConfiguration` | 白名单源、凭据、预检缓存 |
 | 配置体系 | `AppSettings` 强类型模型 | JWT、密码策略、CORS 等集中配置 |
 
@@ -294,13 +294,13 @@ public class PasswordService : IPasswordService
 | 异常静默 | `Verify` 捕获所有异常返回 false，防止通过异常行为推断信息 |
 | 哈希格式 | `$2a$12$...`，60 字符，含版本标识、工作因子、盐值与哈希结果 |
 
-注册时哈希存储，登录时 `AuthService.LoginAsync` 调用 `Verify` 比对：
+创建用户/修改密码时哈希存储，登录时 `AuthService.LoginAsync` 调用 `Verify` 比对：
 
 ```csharp
-// 注册
-user.PasswordHash = _passwordService.Hash(registerDto.Password);
+// 创建用户（首次登录需强制改密）
+user.PasswordHash = _passwordService.Hash(dto.Password);
 user.PasswordChangedAt = DateTime.UtcNow;
-user.MustChangePassword = false;
+user.MustChangePassword = true;
 
 // 登录校验
 if (user == null || !_passwordService.Verify(loginDto.Password, user.PasswordHash))
@@ -309,7 +309,7 @@ if (user == null || !_passwordService.Verify(loginDto.Password, user.PasswordHas
 
 ### 3.2 密码策略配置
 
-密码策略通过 `AppSettings.PasswordPolicy`（类型 `PasswordPolicySettings`）配置，强类型模型定义于 `Chet.Admin.Configuration` 命名空间：
+密码策略通过 `AppSettings.PasswordPolicy`（类型 `PasswordPolicySettings`）配置，强类型模型定义于 `Chet.Admin.Application.Configuration` 命名空间：
 
 ```csharp
 public class PasswordPolicySettings
@@ -497,20 +497,20 @@ public class CaptchaService
 | 一次性 | 验证后立即从缓存移除，不可重放 |
 | 大小写 | 校验时忽略大小写 |
 
-> 说明：`CaptchaService` 的 `Generate`/`Validate` 已完整实现，`AuthController.Login` 当前未在校验流程中调用 `Validate`，验证码强制校验尚未接入登录主流程。
+> 说明：`AuthController.Login` 在启用验证码（`AppSettings:Captcha:Enabled=true`）时会调用 `CaptchaService.Validate` 校验 `captchaId` / `captchaCode`，校验失败返回“验证码错误或已过期”。
 
 ## 五、请求限流
 
-`RateLimitingMiddleware` 基于客户端 IP 对登录、注册接口实施滑动窗口限流，防止暴力破解与接口滥用。
+`RateLimitingMiddleware` 基于客户端 IP 对登录、验证码接口实施滑动窗口限流，防止暴力破解与接口滥用。
 
 ### 5.1 限流规则
 
 | 端点匹配 | 限制 | 时间窗口 |
 | ---- | ---- | ---- |
 | 路径含 `/login` | 5 次 | 60 秒 |
-| 路径含 `/register` | 10 次 | 60 秒 |
+| 路径含 `/captcha` | 30 次 | 60 秒 |
 
-仅对包含 `/login` 或 `/register` 的路径生效，其他请求直接放行。
+仅对包含 `/login` 或 `/captcha` 的路径生效，其他请求直接放行；可通过 `RateLimiting:Enabled`、`LoginPerMinute`、`CaptchaPerMinute` 配置。
 
 ### 5.2 实现机制
 
@@ -682,7 +682,7 @@ public static void ConfigureCors(this IServiceCollection services, IConfiguratio
 
 ### 7.2 强类型配置模型
 
-配置映射到 `Chet.Admin.Configuration` 命名空间下的强类型模型，定义于 `Chet.Admin.Infrastructure` 项目的 `AppSettings.cs`：
+配置映射到 `Chet.Admin.Application.Configuration` 命名空间下的强类型模型，定义于 `Chet.Admin.Infrastructure` 项目的 `AppSettings.cs`：
 
 ```csharp
 public class AppSettings

@@ -94,9 +94,9 @@ public async Task<PagedResult<RoleDto>> GetPagedRolesAsync(PagedRequest request)
 }
 ```
 
-### 1.4 更新角色：AutoMapper 自动映射
+### 1.4 更新角色：Mapster 自动映射
 
-更新时直接用 AutoMapper 把 DTO 字段映射到实体上：
+更新时直接用 Mapster（`IMapper` 封装）把 DTO 字段映射到实体上：
 
 ```csharp
 public async Task UpdateRoleAsync(int id, RoleUpdateDto dto)
@@ -582,7 +582,7 @@ export async function updateDataScopeApi(id: number, data: { dataScope: string; 
 | 菜单分配先删后加 | 简化增量更新逻辑 |
 | Custom 范围才存部门关联 | 避免表里有陈旧数据 |
 | DataScope 字段挂在角色上 | 解耦菜单权限和数据权限 |
-| DTO ↔ Entity 用 AutoMapper | 减少手动赋值 |
+| DTO ↔ Entity 用 Mapster | 减少手动赋值 |
 
 ### 8.2 前端设计
 

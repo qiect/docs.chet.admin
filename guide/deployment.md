@@ -6,39 +6,46 @@
 
 | 方式 | 适用场景 | 说明 |
 | ---- | ---- | ---- |
-| Docker Compose | 推荐 | 一键启动后端 + Redis，开箱即用 |
+| Docker Compose | 推荐 | 一键启动后端 API（可选 Worker / Redis），开箱即用 |
 | Docker 单容器 | 快速验证 | 仅启动后端 API |
 | 本地发布 | 自托管 / IIS | `dotnet publish` 后部署 |
 | 前后端独立部署 | 生产环境 | 前端静态资源 + Nginx 反代后端 |
 
 ## 2. Docker Compose 部署（推荐）
 
-后端已提供 `docker-compose.yml`，位于 `Chet.Admin.Api/docker-compose.yml`。
+后端已提供 `docker-compose.yml`，位于 `apps/admin-api/docker-compose.yml`。
 
 ### 2.1 启动服务
 
 ```bash
-cd Chet.Admin.Api
+cd apps/admin-api
 
-# 启动后端 API（默认不启动 Redis）
-docker-compose up -d --build
+# 启动后端 API（默认不启动 Redis 与 Worker）
+docker compose up -d --build
 
 # 同时启动 Redis
-docker-compose --profile with-redis up -d --build
+docker compose --profile with-redis up -d --build
+
+# 同时启动 Worker（定时审计清理）
+docker compose --profile with-worker up -d --build
+
+# 同时启动 Worker 与 Redis
+docker compose --profile with-worker --profile with-redis up -d --build
 ```
 
 ### 2.2 服务说明
 
 | 服务 | 容器端口 | 主机端口 | 说明 |
 | ---- | ---- | ---- | ---- |
-| `api` | 8080 / 8443 | 8080 / 8443 | 后端 API |
-| `redis` | 6379 | 6379 | 缓存（需 `--profile with-redis`） |
+| `api` | 8080 | 8080 | 后端 API（默认启动） |
+| `worker` | — | — | 后台任务宿主（`Chet.Admin.Worker`，`--profile with-worker`） |
+| `redis` | 6379 | 6379 | 缓存（`--profile with-redis`） |
 
 ### 2.3 数据卷
 
 | 卷名 | 挂载点 | 说明 |
 | ---- | ---- | ---- |
-| `app-data` | `/data` | SQLite 数据库文件 |
+| `app-data` | `/data` | SQLite 数据库（`Chet.Admin.db`）、DataProtection 密钥（`/data/keys`）、上传文件（`/data/uploads`） |
 | `logs-data` | `/app/logs` | Serilog 日志文件 |
 | `redis-data` | `/data` | Redis 持久化数据 |
 
@@ -47,15 +54,13 @@ docker-compose --profile with-redis up -d --build
 可通过环境变量覆盖 `appsettings.json`，采用双下划线 `__` 分隔层级：
 
 ```bash
-# 数据库连接
 ConnectionStrings__DefaultConnection=Data Source=/data/Chet.Admin.db
-
-# JWT 密钥（生产环境必须修改）
-JWT__SECRETKEY=YourVeryStrongSecretKeyHere
-
-# 启用 Redis
-Redis__Enabled=true
-Redis__ConnectionString=redis:6379
+DataProtection__KeysPath=/data/keys
+AppSettings__Storage__UploadsPath=/data/uploads
+AppSettings__Jwt__SecretKey=YourVeryStrongSecretKeyHere
+AppSettings__Redis__Enabled=true
+AppSettings__Redis__ConnectionString=redis:6379
+AllowedHosts=localhost;127.0.0.1
 ```
 
 ### 2.5 健康检查
@@ -71,7 +76,7 @@ docker ps --format "table {{.Names}}\t{{.Status}}"
 ### 3.1 构建镜像
 
 ```bash
-cd Chet.Admin.Api
+cd apps/admin-api
 docker build -t chet-admin-api .
 ```
 
@@ -83,7 +88,7 @@ docker run -d \
   -p 8080:8080 \
   -v chet-data:/data \
   -v chet-logs:/app/logs \
-  -e JWT__SECRETKEY=YourVeryStrongSecretKeyHere \
+  -e AppSettings__Jwt__SecretKey=YourVeryStrongSecretKeyHere \
   -e ASPNETCORE_ENVIRONMENT=Production \
   --restart unless-stopped \
   chet-admin-api
@@ -96,7 +101,7 @@ docker run -d \
 ### 4.1 发布应用
 
 ```bash
-cd Chet.Admin.Api
+cd apps/admin-api
 dotnet publish -c Release -o ./publish
 ```
 
@@ -119,34 +124,28 @@ dotnet Chet.Admin.Api.dll
 ### 5.1 构建生产包
 
 ```bash
-cd Chet.Admin.Web
-
-# 安装依赖
+cd apps/admin-web
 pnpm install
-
-# 构建主应用（Ant Design Vue）
 pnpm build:antd
 ```
 
-构建产物位于 `apps/web-antd/dist`。
+构建产物位于 `apps/admin-web/apps/web-antd/dist`。
 
 ### 5.2 部署到 Nginx
 
-将 `dist` 目录内容部署到 Nginx 静态目录，并配置 API 反向代理：
+将 `dist` 目录内容部署到 Nginx 静态目录，并配置 API 与上传文件反向代理：
 
 ```nginx
 server {
     listen 80;
     server_name yourdomain.com;
 
-    # 前端静态资源
     location / {
         root /usr/share/nginx/html;
         index index.html;
-        try_files $uri $uri/ /index.html;  # SPA 路由回退
+        try_files $uri $uri/ /index.html;
     }
 
-    # API 反向代理到后端
     location /api/ {
         proxy_pass http://backend:8080;
         proxy_set_header Host $host;
@@ -155,39 +154,51 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # 上传文件大小限制（根据需要调整）
+    location /uploads/ {
+        proxy_pass http://backend:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
     client_max_body_size 10m;
 }
 ```
 
 ### 5.3 环境变量配置
 
-构建前修改 `apps/web-antd/.env.production`：
+构建前修改 `apps/admin-web/apps/web-antd/.env.production`：
 
 ```bash
-# 生产环境 API 地址
 # 跨域部署时填写后端实际地址；同域部署（Nginx 反代）保持相对路径
 VITE_GLOB_API_URL=/api/v1
 ```
 
 ## 6. 配置项详解
 
-### 6.1 后端配置（appsettings.json）
+### 6.1 后端配置（`apps/admin-api/src/Chet.Admin.Api/appsettings.json`）
 
 | 配置项 | 默认值 | 说明 |
 | ---- | ---- | ---- |
-| `ConnectionStrings.DefaultConnection` | `Data Source=Chet.Admin.db` | 数据库连接 |
+| `ConnectionStrings.DefaultConnection` | `Data Source=data/Chet.Admin.db` | 数据库连接 |
+| `DataProtection.KeysPath` | `data/keys` | 数据保护密钥目录 |
 | `AppSettings.Jwt.Enabled` | `true` | 是否启用 JWT |
-| `AppSettings.Jwt.SecretKey` | 内置默认值 | **生产环境必须修改** |
+| `AppSettings.Jwt.SecretKey` | 内置默认值（生产会被校验拒绝） | **生产环境必须修改** |
 | `AppSettings.Jwt.AccessTokenExpirationInMinutes` | `30` | Access Token 有效期（分钟） |
 | `AppSettings.Jwt.RefreshTokenExpirationDays` | `7` | Refresh Token 有效期（天） |
 | `AppSettings.Redis.Enabled` | `false` | 是否启用 Redis |
 | `AppSettings.Redis.ConnectionString` | `localhost:6379` | Redis 连接串 |
 | `AppSettings.PasswordPolicy.ExpirationDays` | `90` | 密码过期天数 |
 | `AppSettings.PasswordPolicy.MinLength` | `6` | 密码最小长度 |
-| `AppSettings.PasswordPolicy.RequireUppercase` | `false` | 是否需要大写字母 |
-| `Cors.AllowedOrigins` | localhost:3000/5173 | 允许的跨域来源 |
+| `AppSettings.Captcha.Enabled` | `true` | 登录是否校验图形验证码 |
+| `AppSettings.Storage.UploadsPath` | `data/uploads` | 文件上传目录 |
+| `AppSettings.LoginLockout.MaxFailCount` | `5` | 登录失败锁定阈值 |
+| `AppSettings.LoginLockout.LockMinutes` | `15` | 锁定时长（分钟） |
+| `Cors.AllowedOrigins` | `localhost:3000`、`localhost:5173` | 允许的跨域来源 |
 | `Serilog.MinimumLevel.Default` | `Information` | 日志级别 |
+| `AllowedHosts` | `localhost;127.0.0.1` | 允许的 Host |
+| `RateLimiting.LoginPerMinute` | `5` | 登录限流（每 IP 每分钟） |
+| `RateLimiting.CaptchaPerMinute` | `30` | 验证码限流（每 IP 每分钟） |
+| `Seed.Enabled` | `false`（Production） | 生产环境是否写入种子数据 |
 
 ### 6.2 前端配置
 
@@ -201,18 +212,17 @@ VITE_GLOB_API_URL=/api/v1
 
 ## 7. 生产环境清单
 
-部署前请逐项确认：
-
-- [ ] **修改 JWT SecretKey**：使用 32 位以上的强随机字符串
+- [ ] **修改 JWT SecretKey**：使用 32 位以上强随机字符串
 - [ ] **关闭 Swagger**：生产环境设置 `ASPNETCORE_ENVIRONMENT=Production`
 - [ ] **启用 HTTPS**：配置 SSL 证书
 - [ ] **配置 CORS**：`AllowedOrigins` 仅允许实际前端域名
-- [ ] **切换数据库**：使用 PostgreSQL 替代 SQLite
-- [ ] **启用 Redis**：设置 `Redis.Enabled=true`
+- [ ] **配置健康检查与存活探测**：`/api/v1/health`（存活）、`/api/v1/health/ready`（就绪）
 - [ ] **配置日志持久化**：挂载 `logs-data` 数据卷
+- [ ] **配置数据保护密钥与上传目录持久化**：`/data/keys`、`/data/uploads`
+- [ ] **保持生产种子关闭**：`Seed:Enabled=false`（默认）
 - [ ] **数据备份**：定期备份数据库与上传文件
-- [ ] **修改默认管理员密码**：首次登录后立即修改 `admin@example.com` 的密码
-- [ ] **配置反向代理**：Nginx 转发前端静态资源与 API 请求
+- [ ] **修改默认管理员密码**（若开启种子）：首次登录后立即修改 `admin@example.com` 的密码
+- [ ] **配置反向代理**：Nginx 转发前端静态资源、`/api` 与 `/uploads`
 
 ## 8. 监控与运维
 
@@ -220,11 +230,12 @@ VITE_GLOB_API_URL=/api/v1
 
 ```bash
 curl http://localhost:8080/api/v1/health
+curl http://localhost:8080/api/v1/health/ready
 ```
 
 ### 8.2 日志查看
 
-- **文件日志**：Serilog 输出到 `logs/log-{date}.txt`（按天滚动，保留 7 天）
+- **文件日志**：Serilog 输出到 API 运行目录 `logs/log-{date}.txt`（按天滚动，保留 7 天，JSON 格式）
 - **容器日志**：`docker logs -f chet-webapi`
 
 ### 8.3 在线用户监控
@@ -237,4 +248,5 @@ curl http://localhost:8080/api/v1/health
 
 ## 9. 延伸阅读
 
-- [部署上线（系列文章）](/articles/20-deployment) — 更详细的 Docker 镜像构建、Nginx 配置与上线流程
+- [部署上线（系列文章）](/articles/20-deployment) — Docker 镜像构建、Nginx 配置与上线流程
+- [微服务版本](/guide/microservices) — 独立仓库的微服务模板部署方式

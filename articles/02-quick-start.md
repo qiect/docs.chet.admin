@@ -69,8 +69,8 @@ git clone https://gitee.com/qiect/Chet.Admin.git
 
 ```
 Chet.Admin/
-├── Chet.Admin.Api/      # 后端（.NET 10）
-├── Chet.Admin.Web/      # 前端（Vue3 + Vben Admin）
+├── apps/admin-api/      # 后端（.NET 10 解决方案）
+├── apps/admin-web/      # 前端（Vue3 + Vben Admin Monorepo）
 └── docs/                # 文档
 ```
 
@@ -83,7 +83,7 @@ Chet.Admin/
 ### 1. 进入后端目录
 
 ```bash
-cd Chet.Admin/Chet.Admin.Api
+cd Chet.Admin/apps/admin-api
 ```
 
 ### 2. 还原依赖
@@ -97,7 +97,7 @@ dotnet restore
 ### 3. 启动后端
 
 ```bash
-dotnet run --project Chet.Admin.Api
+dotnet run --project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 ```
 
 看到这行日志就说明起来了：
@@ -151,7 +151,7 @@ dotnet run --project Chet.Admin.Api
    - **2 个默认账号**（见下文）
    - 近 7 天模拟登录审计日志（让仪表盘有图可看）
 
-> 💡 想重新初始化？删掉 `Chet.Admin.Api/Chet.Admin.Api/Chet.Admin.db` 文件，重启后端即可。
+> 💡 想重新初始化？删掉 `apps/admin-api/src/Chet.Admin.Api/data/Chet.Admin.db` 文件，重启后端即可。
 
 ---
 
@@ -160,7 +160,7 @@ dotnet run --project Chet.Admin.Api
 ### 1. 进入前端目录
 
 ```bash
-cd Chet.Admin/Chet.Admin.Web
+cd Chet.Admin/apps/admin-web
 ```
 
 ### 2. 安装依赖
@@ -314,10 +314,12 @@ VITE_NITRO_MOCK=false
 默认**关闭**，开发环境不需要：
 
 ```json
-"Redis": {
-  "Enabled": false,
-  "ConnectionString": "localhost:6379",
-  "InstanceName": "ChetAdmin:"
+"AppSettings": {
+  "Redis": {
+    "Enabled": false,
+    "ConnectionString": "localhost:6379",
+    "InstanceName": "ChetAdmin:"
+  }
 }
 ```
 
@@ -336,13 +338,15 @@ VITE_NITRO_MOCK=false
 开发环境默认配置（`appsettings.json`）：
 
 ```json
-"Jwt": {
-  "Enabled": true,
-  "SecretKey": "YourSecretKeyForJWTAuthentication1234567890",
-  "Issuer": "Chet.Admin",
-  "Audience": "Chet.Admin",
-  "AccessTokenExpirationInMinutes": 30,
-  "RefreshTokenExpirationDays": 7
+"AppSettings": {
+  "Jwt": {
+    "Enabled": true,
+    "SecretKey": "YourSecretKeyForJWTAuthentication1234567890",
+    "Issuer": "Chet.Admin",
+    "Audience": "Chet.Admin",
+    "AccessTokenExpirationInMinutes": 30,
+    "RefreshTokenExpirationDays": 7
+  }
 }
 ```
 
@@ -479,8 +483,8 @@ pnpm install
 
 # 最常见：db 文件权限问题
 # 删掉重启
-del Chet.Admin.Api\Chet.Admin.Api\Chet.Admin.db
-dotnet run --project Chet.Admin.Api
+del apps\admin-api\src\Chet.Admin.Api\data\Chet.Admin.db
+dotnet run --project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 ```
 
 ### Q9：Swagger 打不开
@@ -492,7 +496,7 @@ dotnet run --project Chet.Admin.Api
 ```bash
 # 设置环境变量
 $env:ASPNETCORE_ENVIRONMENT="Development"
-dotnet run --project Chet.Admin.Api
+dotnet run --project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 ```
 
 ### Q10：想用 HTTPS
@@ -514,7 +518,7 @@ dotnet run --project Chet.Admin.Api
 - **JetBrains Rider**（跨平台，推荐）
 - **VSCode + C# Dev Kit**
 
-打开 `Chet.Admin.Api/Chet.Admin.slnx` 解决方案文件。
+打开 `apps/admin-api/Chet.Admin.slnx` 解决方案文件。
 
 ### 前端（Vue3）
 
@@ -522,14 +526,14 @@ dotnet run --project Chet.Admin.Api
 - **WebStorm**
 - **Cursor**
 
-打开 `Chet.Admin.Web` 目录即可，IDE 会自动识别 Monorepo。
+打开 `apps/admin-web` 目录即可，IDE 会自动识别 Monorepo。
 
 ### 同时开发前后端
 
 推荐用 **VSCode 工作区**：
 
 1. 创建一个 `.code-workspace` 文件
-2. 添加 `Chet.Admin.Api` 和 `Chet.Admin.Web` 两个文件夹
+2. 添加 `apps/admin-api` 和 `apps/admin-web` 两个文件夹
 3. 一个窗口搞定
 
 ---
@@ -539,7 +543,7 @@ dotnet run --project Chet.Admin.Api
 ### 后端热重载
 
 ```bash
-dotnet watch run --project Chet.Admin.Api
+dotnet watch run --project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj
 ```
 
 改 C# 代码自动重启，比 `dotnet run` 爽多了。
@@ -569,7 +573,7 @@ POST http://localhost:5000/api/v1/auth/login
 日志文件在：
 
 ```
-Chet.Admin.Api/Chet.Admin.Api/logs/log-2026-07-10.txt
+apps/admin-api/src/Chet.Admin.Api/logs/log-2026-07-10.txt
 ```
 
 格式是 **Serilog Compact JSON**，方便结构化检索。
@@ -584,8 +588,8 @@ Chet.Admin.Api/Chet.Admin.Api/logs/log-2026-07-10.txt
 
 ```powershell
 # start-dev.ps1
-Start-Process powershell -ArgumentList "-Command","cd Chet.Admin.Api; dotnet run --project Chet.Admin.Api"
-Start-Process powershell -ArgumentList "-Command","cd Chet.Admin.Web; pnpm dev:antd"
+Start-Process powershell -ArgumentList "-Command","cd apps/admin-api; dotnet run --project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj"
+Start-Process powershell -ArgumentList "-Command","cd apps/admin-web; pnpm dev:antd"
 ```
 
 ### 或用 concurrently（推荐）
@@ -599,7 +603,7 @@ npm install -g concurrently
 然后：
 
 ```bash
-concurrently "cd Chet.Admin.Api && dotnet run --project Chet.Admin.Api" "cd Chet.Admin.Web && pnpm dev:antd"
+concurrently "cd apps/admin-api && dotnet run --project .\src\Chet.Admin.Api\Chet.Admin.Api.csproj" "cd apps/admin-web && pnpm dev:antd"
 ```
 
 ---
@@ -628,7 +632,7 @@ concurrently "cd Chet.Admin.Api && dotnet run --project Chet.Admin.Api" "cd Chet
 项目根目录有 `Dockerfile` 和 `docker-compose.yml`，也可以用 Docker：
 
 ```bash
-cd Chet.Admin.Api
+cd apps/admin-api
 docker build -t chet-admin-api .
 docker run -d -p 5000:5000 chet-admin-api
 ```

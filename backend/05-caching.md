@@ -8,12 +8,18 @@ Chet.Admin 采用**双缓存策略**提升系统性能与可用性：
 - **MemoryCache 本地缓存**：基于 `Microsoft.Extensions.Caching.Memory`，用于短期、单实例数据（验证码）。
 - **NoOp 降级实现**：当 Redis 未启用或不可用时，自动切换为空操作实现，保证系统在无 Redis 环境下仍可运行。
 
-缓存抽象层位于 `Chet.Admin.Contracts/Cache/ICacheService.cs`，具体实现位于 `Chet.Admin.Infrastructure/Chet.Admin.Caching/`。在 `Program.cs` 中通过 `ConfigureRedis` 完成注册：
+缓存抽象层位于 `Chet.Admin.Application/Abstractions/ICacheService.cs`，具体实现位于 `Chet.Admin.Infrastructure/Caching/`（`RedisCacheService` / `NoOpCacheService`）。缓存注册在 `Chet.Admin.Infrastructure/DependencyInjection.cs` 的 `AddInfrastructure` 中根据 `AppSettings.Redis.Enabled` 动态选择实现：
 
 ```csharp
-builder.Services.ConfigureRedis(appSettings);
-// 内存缓存（验证码等）
-builder.Services.AddMemoryCache();
+if (appSettings.Redis?.Enabled == true)
+{
+    services.AddScoped<ICacheService, RedisCacheService>();
+    // 注册单例 IConnectionMultiplexer
+}
+else
+{
+    services.AddScoped<ICacheService, NoOpCacheService>();
+}
 ```
 
 ## 2. 缓存抽象：ICacheService 接口
@@ -118,27 +124,20 @@ public async Task<T> GetOrCreateAsync<T>(string key, Func<Task<T>> factory, Time
 
 ## 5. Redis 配置注册：RedisConfiguration
 
-`Chet.Admin.Api/Configurations/RedisConfiguration.cs` 根据配置动态选择注册的实现：
+缓存注册位于 `Chet.Admin.Infrastructure/DependencyInjection.cs`，根据配置动态选择注册的实现：
 
 ```csharp
-public static void ConfigureRedis(this IServiceCollection services, AppSettings appSettings)
+if (appSettings.Redis?.Enabled == true)
 {
-    if (appSettings?.Redis != null && appSettings.Redis.Enabled)
-    {
-        services.AddScoped<ICacheService, RedisCacheService>();
-    }
-    else
-    {
-        services.AddScoped<ICacheService, NoOpCacheService>();
-    }
-
-    if (appSettings?.Redis != null && appSettings.Redis.Enabled)
-    {
-        var redisConnectionString = appSettings.Redis.ConnectionString ?? "localhost:6379";
-        var configurationOptions = ConfigurationOptions.Parse(redisConnectionString);
-        configurationOptions.AbortOnConnectFail = false;
-        services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(configurationOptions));
-    }
+    services.AddScoped<ICacheService, RedisCacheService>();
+    var redisConnectionString = appSettings.Redis.ConnectionString ?? "localhost:6379";
+    var configurationOptions = ConfigurationOptions.Parse(redisConnectionString);
+    configurationOptions.AbortOnConnectFail = false;
+    services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(configurationOptions));
+}
+else
+{
+    services.AddScoped<ICacheService, NoOpCacheService>();
 }
 ```
 
@@ -154,7 +153,7 @@ public static void ConfigureRedis(this IServiceCollection services, AppSettings 
 
 ### 6.1 验证码服务（CaptchaService）
 
-`Chet.Admin.Services/Auth/CaptchaService.cs` 使用 `IMemoryCache` 存储验证码，5 分钟过期，验证后立即失效：
+`Chet.Admin.Application/Modules/Identity/Services/CaptchaService.cs` 使用 `IMemoryCache` 存储验证码，5 分钟过期，验证后立即失效：
 
 ```csharp
 public (string Id, string Code) Generate()
@@ -192,7 +191,7 @@ private static readonly ConcurrentDictionary<int, DateTime> _revokedUsers = new(
 
 ## 7. 缓存键规范
 
-`Chet.Admin.Shared/Caching/CacheKeys.cs` 集中管理缓存键，采用层级结构：`{Prefix}:{Module}:{Entity}:{Identifier}`。
+`Chet.Admin.Application/Common/Caching/CacheKeys.cs` 集中管理缓存键，采用层级结构：`{Prefix}:{Module}:{Entity}:{Identifier}`。
 
 ```csharp
 public static class CacheKeys
@@ -248,10 +247,12 @@ await _cacheService.RemoveByPatternAsync(CacheKeys.Users.Pattern);
 | `InstanceName` | string | `ChetAdmin:` | 实例名前缀，用于多应用隔离 |
 
 ```json
-"Redis": {
-  "Enabled": false,
-  "ConnectionString": "localhost:6379",
-  "InstanceName": "ChetAdmin:"
+"AppSettings": {
+  "Redis": {
+    "Enabled": false,
+    "ConnectionString": "localhost:6379",
+    "InstanceName": "ChetAdmin:"
+  }
 }
 ```
 

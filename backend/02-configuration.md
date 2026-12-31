@@ -2,37 +2,28 @@
 
 ## 1. 配置概述
 
-Chet.Admin 采用 .NET 10 内置的 Configuration 系统，通过 `appsettings.json` + 强类型模型（`AppSettings`）管理应用配置。支持多环境配置、环境变量覆盖与命令行参数。
-
-配置在 `Program.cs` 启动时一次性读取并注册为单例：
-
-```csharp
-var appSettings = builder.Configuration.GetSection("AppSettings").Get<AppSettings>();
-builder.Services.AddSingleton(appSettings!);
-```
-
-各功能域通过依赖注入获取 `AppSettings`，而非直接访问 `IConfiguration`。
+后端配置以 `apps/admin-api/src/Chet.Admin.Api/appsettings.json` 为基础，支持环境变量、环境特定文件和命令行覆盖。
 
 ## 2. 配置源与优先级
 
-.NET Configuration 按以下优先级加载（高优先级覆盖低优先级）：
+ASP.NET Core 配置提供程序按以下顺序加载（后者覆盖前者）：
 
-1. 命令行参数（最高）
-2. 环境变量
-3. `appsettings.{Environment}.json`（如 `appsettings.Development.json`）
-4. `appsettings.json`（默认）
-5. `appsettings.{Environment}.json`（环境特定）
+1. `appsettings.json`
+2. `appsettings.{Environment}.json`（如 `appsettings.Development.json`、`appsettings.Testing.json`）
+3. 环境变量（`__` 分隔层级，如 `AppSettings__Jwt__SecretKey`）
+4. 命令行参数
 
-> 通过环境变量覆盖时，层级用双下划线 `__` 分隔，例如 `AppSettings__Jwt__SecretKey`。
+环境由 `ASPNETCORE_ENVIRONMENT`（或 `DOTNET_ENVIRONMENT`）决定，默认 `Production`。
 
-## 3. appsettings.json 完整结构
-
-以下是 `Chet.Admin.Api/Chet.Admin.Api/appsettings.json` 的实际配置结构：
+## 3. appsettings.json 结构
 
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Data Source=Chet.Admin.db"
+    "DefaultConnection": "Data Source=data/Chet.Admin.db"
+  },
+  "DataProtection": {
+    "KeysPath": "data/keys"
   },
   "AppSettings": {
     "Jwt": {
@@ -55,201 +46,128 @@ builder.Services.AddSingleton(appSettings!);
       "RequireLowercase": false,
       "RequireDigit": false,
       "RequireSpecialChar": false
-    }
+    },
+    "Captcha": { "Enabled": true },
+    "Storage": { "UploadsPath": "data/uploads" },
+    "LoginLockout": { "MaxFailCount": 5, "LockMinutes": 15 }
   },
   "Cors": {
-    "AllowedOrigins": [
-      "http://localhost:3000",
-      "http://localhost:5173"
-    ]
+    "AllowedOrigins": ["http://localhost:3000", "http://localhost:5173"]
   },
-  "Serilog": {
-    "MinimumLevel": {
-      "Default": "Information",
-      "Override": {
-        "Microsoft": "Warning",
-        "Microsoft.AspNetCore": "Warning",
-        "Microsoft.EntityFrameworkCore": "Warning",
-        "System": "Warning"
-      }
-    },
-    "WriteTo": [
-      {
-        "Name": "File",
-        "Args": {
-          "path": "logs/log-.txt",
-          "rollingInterval": "Day",
-          "rollOnFileSizeLimit": true,
-          "fileSizeLimitBytes": 52428800,
-          "retainedFileCountLimit": 7,
-          "formatter": "Serilog.Formatting.Compact.CompactJsonFormatter, Serilog.Formatting.Compact",
-          "shared": true,
-          "flushToDiskInterval": 2
-        }
-      }
-    ],
-    "Enrich": [ "FromLogContext" ]
-  },
-  "AllowedHosts": "*"
+  "Serilog": { "...": "见日志配置" },
+  "AllowedHosts": "localhost;127.0.0.1",
+  "RateLimiting": {
+    "Enabled": true,
+    "LoginPerMinute": 5,
+    "CaptchaPerMinute": 30,
+    "TrustedProxies": []
+  }
 }
 ```
 
-## 4. 强类型配置模型
+强类型配置模型位于 `apps/admin-api/src/Chet.Admin.Application/Configuration/AppSettings.cs`，与 JSON 结构对应（`JwtSettings`、`RedisSettings`、`PasswordPolicySettings`、`CaptchaSettings`、`StorageSettings`、`LoginLockoutSettings` 等）。
 
-配置模型位于 `Chet.Admin.Infrastructure/Chet.Admin.Configuration/AppSettings.cs`，与 JSON 结构一一对应。
+## 4. 配置项详解
 
-### 4.1 AppSettings 根模型
-
-```csharp
-public class AppSettings
-{
-    public string? ConnectionStrings { get; set; }
-    public JwtSettings? Jwt { get; set; }
-    public RedisSettings? Redis { get; set; }
-    public PasswordPolicySettings? PasswordPolicy { get; set; }
-}
-```
-
-### 4.2 JwtSettings
-
-```csharp
-public class JwtSettings
-{
-    public bool Enabled { get; set; } = true;
-    public string? Key { get; set; }
-    public string? SecretKey { get; set; }
-    public string? Issuer { get; set; }
-    public string? Audience { get; set; }
-    public int AccessTokenExpirationMinutes { get; set; }
-    public int RefreshTokenExpirationDays { get; set; }
-}
-```
-
-### 4.3 RedisSettings
-
-```csharp
-public class RedisSettings
-{
-    public bool Enabled { get; set; } = true;
-    public string? ConnectionString { get; set; }
-    public string? InstanceName { get; set; }
-}
-```
-
-### 4.4 PasswordPolicySettings
-
-```csharp
-public class PasswordPolicySettings
-{
-    public int ExpirationDays { get; set; } = 90;
-    public int MinLength { get; set; } = 6;
-    public bool RequireUppercase { get; set; } = false;
-    public bool RequireLowercase { get; set; } = false;
-    public bool RequireDigit { get; set; } = false;
-    public bool RequireSpecialChar { get; set; } = false;
-}
-```
-
-## 5. 配置项详解
-
-### 5.1 数据库连接
+### 4.1 数据库连接与数据保护
 
 | 配置项 | 默认值 | 说明 |
 | ---- | ---- | ---- |
-| `ConnectionStrings.DefaultConnection` | `Data Source=Chet.Admin.db` | SQLite 连接串（开发） |
+| `ConnectionStrings:DefaultConnection` | `Data Source=data/Chet.Admin.db` | SQLite 文件连接串（相对 API 运行目录）；生产建议改为环境变量注入 |
+| `DataProtection:KeysPath` | `data/keys` | ASP.NET Core DataProtection 密钥目录（容器内需持久化） |
 
-生产环境切换 PostgreSQL 时，将连接串改为 `Host=...;Database=chet_admin;Username=...;Password=...`，并在 `DatabaseConfiguration.cs` 中将 `UseSqlite` 替换为 `UseNpgsql`。
-
-### 5.2 JWT 配置
-
-| 配置项 | 默认值 | 说明 |
-| ---- | ---- | ---- |
-| `AppSettings.Jwt.Enabled` | `true` | 是否启用 JWT 认证 |
-| `AppSettings.Jwt.SecretKey` | 内置默认值 | **生产环境必须修改**，建议 32 位以上 |
-| `AppSettings.Jwt.Issuer` | `Chet.Admin` | 令牌发行者 |
-| `AppSettings.Jwt.Audience` | `Chet.Admin` | 令牌受众 |
-| `AppSettings.Jwt.AccessTokenExpirationInMinutes` | `30` | Access Token 有效期（分钟） |
-| `AppSettings.Jwt.RefreshTokenExpirationDays` | `7` | Refresh Token 有效期（天） |
-
-### 5.3 Redis 配置
+### 4.2 JWT
 
 | 配置项 | 默认值 | 说明 |
 | ---- | ---- | ---- |
-| `AppSettings.Redis.Enabled` | `false` | 是否启用 Redis |
-| `AppSettings.Redis.ConnectionString` | `localhost:6379` | Redis 连接串 |
-| `AppSettings.Redis.InstanceName` | `ChetAdmin:` | 缓存键前缀 |
+| `AppSettings:Jwt:Enabled` | `true` | 是否启用 JWT 认证（关闭时降级为 Guest 占位身份，仅建议测试） |
+| `AppSettings:Jwt:SecretKey` | 内置开发密钥 | HMAC-SHA256 签名密钥；**生产环境必须修改**（建议 ≥32 位随机字符串） |
+| `AppSettings:Jwt:Issuer` / `Audience` | `Chet.Admin` | 签发方与受众 |
+| `AppSettings:Jwt:AccessTokenExpirationInMinutes` | `30` | Access Token 有效期（分钟） |
+| `AppSettings:Jwt:RefreshTokenExpirationDays` | `7` | Refresh Token 有效期（天） |
 
-> Redis 不可用时，`RedisConfiguration` 会自动降级为 `NoOpCacheService`，不影响系统运行。
-
-### 5.4 密码策略
-
-| 配置项 | 默认值 | 说明 |
-| ---- | ---- | ---- |
-| `AppSettings.PasswordPolicy.ExpirationDays` | `90` | 密码过期天数，0 表示不过期 |
-| `AppSettings.PasswordPolicy.MinLength` | `6` | 密码最小长度 |
-| `AppSettings.PasswordPolicy.RequireUppercase` | `false` | 是否要求大写字母 |
-| `AppSettings.PasswordPolicy.RequireLowercase` | `false` | 是否要求小写字母 |
-| `AppSettings.PasswordPolicy.RequireDigit` | `false` | 是否要求数字 |
-| `AppSettings.PasswordPolicy.RequireSpecialChar` | `false` | 是否要求特殊字符 |
-
-### 5.5 CORS 配置
+### 4.3 Redis
 
 | 配置项 | 默认值 | 说明 |
 | ---- | ---- | ---- |
-| `Cors.AllowedOrigins` | `localhost:3000/5173` | 允许的跨域来源列表 |
+| `AppSettings:Redis:Enabled` | `false` | 是否启用 Redis；关闭时使用 `NoOpCacheService` |
+| `AppSettings:Redis:ConnectionString` | `localhost:6379` | Redis 连接串 |
+| `AppSettings:Redis:InstanceName` | `ChetAdmin:` | 缓存键前缀 |
 
-生产环境需在此配置实际前端域名。
-
-### 5.6 Serilog 日志
+### 4.4 密码策略与登录保护
 
 | 配置项 | 默认值 | 说明 |
 | ---- | ---- | ---- |
-| `Serilog.MinimumLevel.Default` | `Information` | 默认日志级别 |
-| `Serilog.WriteTo[0].Args.path` | `logs/log-.txt` | 日志文件路径（按天滚动） |
-| `Serilog.WriteTo[0].Args.retainedFileCountLimit` | `7` | 保留日志文件数 |
-| `Serilog.WriteTo[0].Args.fileSizeLimitBytes` | `52428800` | 单文件大小上限（50MB） |
+| `AppSettings:PasswordPolicy:ExpirationDays` | `90` | 密码过期天数（>0 时启用强制改密） |
+| `AppSettings:PasswordPolicy:MinLength` | `6` | 密码最小长度 |
+| `AppSettings:PasswordPolicy:RequireUppercase` 等 | `false` | 大小写/数字/特殊字符要求 |
+| `AppSettings:Captcha:Enabled` | `true` | 登录是否校验图形验证码 |
+| `AppSettings:LoginLockout:MaxFailCount` | `5` | 连续登录失败锁定阈值 |
+| `AppSettings:LoginLockout:LockMinutes` | `15` | 锁定时长（分钟） |
 
-## 6. 环境变量覆盖（Docker / CI 友好）
+### 4.5 存储
 
-部署时通过环境变量覆盖配置，层级用双下划线 `__` 分隔：
+| 配置项 | 默认值 | 说明 |
+| ---- | ---- | ---- |
+| `AppSettings:Storage:UploadsPath` | `data/uploads` | 文件上传目录，同时映射为静态资源 `/uploads` |
+
+### 4.6 限流
+
+| 配置项 | 默认值 | 说明 |
+| ---- | ---- | ---- |
+| `RateLimiting:Enabled` | `true` | 是否启用限流中间件 |
+| `RateLimiting:LoginPerMinute` | `5` | 登录接口每 IP 每分钟次数 |
+| `RateLimiting:CaptchaPerMinute` | `30` | 验证码接口每 IP 每分钟次数 |
+| `RateLimiting:TrustedProxies` | `[]` | 信任的代理 IP，用于读取真实客户端 IP |
+
+### 4.7 CORS 与主机
+
+| 配置项 | 默认值 | 说明 |
+| ---- | ---- | ---- |
+| `Cors:AllowedOrigins` | `http://localhost:3000`、`http://localhost:5173` | 允许的跨域来源；开发时前端走 Vite 代理不触发 CORS，生产需配置实际域名 |
+| `AllowedHosts` | `localhost;127.0.0.1` | 允许的 Host 头 |
+
+### 4.8 种子数据
+
+| 配置项 | 默认值 | 说明 |
+| ---- | ---- | ---- |
+| `Seed:Enabled` | `false`（Production） | 生产环境默认不写入种子数据；Development/Testing 默认写入；可显式设为 `true` 开启（不建议生产使用演示账号） |
+
+## 5. 环境变量覆盖
+
+采用双下划线 `__` 分隔层级，容器部署时推荐注入：
 
 ```bash
-# 数据库连接
 ConnectionStrings__DefaultConnection=Data Source=/data/Chet.Admin.db
-
-# JWT 密钥（生产环境必须修改）
+DataProtection__KeysPath=/data/keys
+AppSettings__Storage__UploadsPath=/data/uploads
 AppSettings__Jwt__SecretKey=YourVeryStrongSecretKeyHere
 AppSettings__Jwt__Issuer=Chet.Admin
-AppSettings__Jwt__AccessTokenExpirationInMinutes=30
-
-# 启用 Redis
+AppSettings__Jwt__Audience=Chet.Admin
 AppSettings__Redis__Enabled=true
 AppSettings__Redis__ConnectionString=redis:6379
-AppSettings__Redis__InstanceName=ChetAdmin:
-
-# 密码策略
-AppSettings__PasswordPolicy__MinLength=8
-AppSettings__PasswordPolicy__RequireUppercase=true
+AppSettings__Captcha__Enabled=true
+Seed__Enabled=false
+AllowedHosts=localhost;127.0.0.1
+Cors__AllowedOrigins__0=https://admin.example.com
 ```
 
-## 7. 多环境配置
+## 6. 多环境配置
 
-| 文件 | 用途 |
-| ---- | ---- |
-| `appsettings.json` | 公共默认配置 |
-| `appsettings.Development.json` | 开发环境覆盖（开发端口、调试日志级别） |
-| `appsettings.Production.json` | 生产环境覆盖（生产密钥、数据库、CORS） |
+| 环境 | 典型用途 | 差异点 |
+| ---- | ---- | ---- |
+| `Development` | 本地开发 | 自动写入种子数据、启用 Swagger、根路径重定向 `/swagger` |
+| `Testing` | 集成测试 | 测试配置（临时 SQLite、关闭验证码等） |
+| `Production` | 生产部署 | 默认不写种子、关闭 Swagger、关闭 HTTPS 重定向可交由反代处理，必须覆盖 JWT 密钥与连接串 |
 
-环境由 `ASPNETCORE_ENVIRONMENT` 环境变量决定（`Development` / `Production`），`launchSettings.json` 默认配置为 `Development`。
+## 7. 生产配置清单
 
-## 8. 生产环境配置清单
-
-部署前逐项确认：
-
-- [ ] 修改 `AppSettings.Jwt.SecretKey` 为 32 位以上强随机字符串
-- [ ] 设置 `ASPNETCORE_ENVIRONMENT=Production`（关闭 Swagger）
-- [ ] 切换数据库连接为 PostgreSQL
-- [ ] 启用 Redis：`AppSettings.Redis.Enabled=true`
-- [ ] 配置 `Cors.AllowedOrigins` 为实际前端域名
-- [ ] 调整 `Serilog` 日志级别与保留策略
-- [ ] 修改默认管理员密码 `admin@example.com`
+- [ ] 覆盖 `AppSettings:Jwt:SecretKey` 为强随机密钥（≥32 字符）
+- [ ] 覆盖 `ConnectionStrings:DefaultConnection` 为持久化数据库地址
+- [ ] 持久化 `DataProtection:KeysPath` 与 `AppSettings:Storage:UploadsPath`
+- [ ] 配置 `Cors:AllowedOrigins` 为实际前端域名
+- [ ] 配置 `AllowedHosts` 为实际域名
+- [ ] 确认 `Seed:Enabled` 为 `false`
+- [ ] 按需启用 `AppSettings:Redis:Enabled=true` 与对应连接串
+- [ ] 配置 `RateLimiting:TrustedProxies`（位于反向代理之后时）
+- [ ] 通过 `ASPNETCORE_ENVIRONMENT=Production` 关闭 Swagger

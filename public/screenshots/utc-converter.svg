@@ -164,7 +164,7 @@
   <rect x="30" y="405" width="1040" height="56" rx="6" fill="#161C2B" stroke="#2A3245" stroke-width="1"/>
   <text x="44" y="425" fill="#7D88A0" font-size="10">Program.cs 全局注册：</text>
   <text x="44" y="442" fill="#9BC1FF" font-size="11">options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());</text>
-  <text x="44" y="456" fill="#6EE7B7" font-size="9">// 一行注册，全局所有 DateTime 字段走此 Converter · 位于 Chet.Admin.Shared 层（零依赖）</text>
+  <text x="44" y="456" fill="#6EE7B7" font-size="9">// 一行注册，全局所有 DateTime 字段走此 Converter · 位于 Chet.Admin.Api 的 Converters 目录</text>
 
   <!-- ============ Legend ============ -->
   <rect x="30" y="475" width="1040" height="150" rx="6" fill="#161C2B" stroke="#2A3245" stroke-width="1"/>
