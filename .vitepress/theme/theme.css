@@ -476,7 +476,7 @@ body:has(.ca-landing) .VPLocalNav {
 /* Hero */
 .ca-hero {
   position: relative;
-  padding: 56px 0 0;
+  padding: 56px 0 68px;
   color: #ffffff;
   background:
     radial-gradient(60rem 36rem at 50% -12%, rgba(96, 88, 232, 0.5), transparent 65%),
@@ -675,280 +675,6 @@ body:has(.ca-landing) .VPLocalNav {
 
 .ca-hero-meta a:hover {
   color: #d6f4ff;
-}
-
-/* 预览窗口 */
-.ca-hero-preview {
-  position: relative;
-  z-index: 1;
-  padding-top: 58px;
-  padding-bottom: 84px;
-}
-
-.ca-window {
-  max-width: 1040px;
-  margin: 0 auto;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  background: #16162c;
-  box-shadow:
-    0 40px 90px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(96, 88, 232, 0.18),
-    0 0 80px rgba(55, 197, 255, 0.14);
-  overflow: hidden;
-}
-
-.ca-window-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 44px;
-  padding: 0 16px;
-  background: #1b1b33;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.ca-window-dots {
-  display: flex;
-  gap: 6px;
-}
-
-.ca-window-dots span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.ca-window-dots span:first-child {
-  background: rgba(169, 162, 251, 0.55);
-}
-
-.ca-window-title {
-  flex: 1;
-  color: rgba(255, 255, 255, 0.55);
-  font-size: 12.5px;
-  text-align: center;
-}
-
-.ca-window-mode {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--nm-cyan-soft);
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-
-.ca-mode-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #5bd8ff;
-  box-shadow: 0 0 8px rgba(55, 197, 255, 0.7);
-}
-
-.ca-window-body {
-  display: grid;
-  grid-template-columns: 0.92fr 1.08fr;
-  min-height: 380px;
-}
-
-.ca-source-pane {
-  padding: 20px 18px;
-  background: #111124;
-  border-right: 1px solid rgba(255, 255, 255, 0.07);
-  overflow: hidden;
-}
-
-.ca-render-pane {
-  padding: 18px;
-  background: #e6e6f4;
-}
-
-.ca-pane-label {
-  margin-bottom: 14px;
-  color: rgba(255, 255, 255, 0.34);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.ca-render-pane .ca-pane-label {
-  color: rgba(96, 88, 232, 0.55);
-}
-
-.ca-src {
-  color: #dadcf0;
-  font-family: var(--vp-font-family-mono);
-  font-size: 12.5px;
-  line-height: 1.9;
-}
-
-.ca-src-line {
-  white-space: pre;
-}
-
-.ca-src-num {
-  display: inline-block;
-  width: 24px;
-  color: rgba(255, 255, 255, 0.18);
-  user-select: none;
-}
-
-.ca-src-comment {
-  color: #9092ae;
-}
-
-.ca-src-key {
-  color: #c3a8ff;
-}
-
-.ca-src-fn {
-  color: #7fb6ff;
-}
-
-.ca-src-str {
-  color: #c3e88d;
-}
-
-.ca-src-ok {
-  color: #7bd88f;
-}
-
-.ca-page {
-  height: 100%;
-  min-height: 344px;
-  padding: 22px 24px;
-  border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 8px 24px rgba(40, 40, 120, 0.12);
-  color: #232338;
-}
-
-.ca-page-crumb {
-  color: #9a97b4;
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.ca-page h3 {
-  margin: 8px 0 0;
-  color: #473fc0;
-  font-size: 23px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.ca-page-meta {
-  margin-top: 4px;
-  color: #827f9b;
-  font-size: 11.5px;
-}
-
-.ca-mini-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.ca-mini-stats > div {
-  padding: 10px 12px;
-  border: 1px solid #e6e4f9;
-  border-radius: 8px;
-  background: #f8f8fe;
-}
-
-.ca-mini-stats strong {
-  display: block;
-  color: #473fc0;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.ca-mini-stats span {
-  display: block;
-  margin-top: 2px;
-  color: #827f9b;
-  font-size: 10.5px;
-}
-
-.ca-mini-table {
-  margin-top: 14px;
-  border: 1px solid #e6e4f9;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.ca-mini-row {
-  display: grid;
-  grid-template-columns: 1.1fr 1.2fr 0.7fr;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-top: 1px solid #ecebf9;
-  color: #514e6b;
-  font-size: 11.5px;
-}
-
-.ca-mini-row:first-child {
-  border-top: 0;
-}
-
-.ca-mini-head {
-  background: #f2f2fb;
-  color: #827f9b;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.ca-tag {
-  display: inline-flex;
-  justify-self: start;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #efedfe;
-  color: #6058e8;
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.ca-tag-muted {
-  background: #ebebf3;
-  color: #827f9b;
-}
-
-.ca-float {
-  position: absolute;
-  z-index: 2;
-  padding: 8px 13px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
-  background: rgba(16, 16, 36, 0.72);
-  color: #dcd8fb;
-  font-size: 12px;
-  font-weight: 500;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-  animation: ca-float 5s ease-in-out infinite alternate;
-}
-
-.ca-float-a {
-  top: 26px;
-  left: 0;
-}
-
-.ca-float-b {
-  top: 26px;
-  right: 0;
-  animation-delay: 1.2s;
 }
 
 /* 数据条 */
@@ -1347,21 +1073,6 @@ body:has(.ca-landing) .VPLocalNav {
   }
 }
 
-@keyframes ca-float {
-  from {
-    transform: translateY(-6px);
-  }
-  to {
-    transform: translateY(6px);
-  }
-}
-
-@media (max-width: 1024px) {
-  .ca-float {
-    display: none;
-  }
-}
-
 @media (max-width: 900px) {
   .ca-key-grid,
   .ca-feature-grid {
@@ -1393,24 +1104,6 @@ body:has(.ca-landing) .VPLocalNav {
 }
 
 @media (max-width: 760px) {
-  .ca-window-body {
-    grid-template-columns: 1fr;
-    min-height: 0;
-  }
-
-  .ca-source-pane {
-    display: none;
-  }
-
-  .ca-render-pane {
-    padding: 14px;
-  }
-
-  .ca-page {
-    min-height: 0;
-    padding: 20px 18px;
-  }
-
   .ca-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 22px 0;
@@ -1455,10 +1148,6 @@ body:has(.ca-landing) .VPLocalNav {
   .ca-cta-actions .ca-btn {
     flex: 1;
   }
-
-  .ca-mini-stats {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 560px) {
@@ -1483,8 +1172,7 @@ body:has(.ca-landing) .VPLocalNav {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ca-badge-dot,
-  .ca-float {
+  .ca-badge-dot {
     animation: none;
   }
 

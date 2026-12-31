@@ -39,56 +39,6 @@ const link = (path: string) => withBase(path)
         </div>
       </div>
 
-      <div class="ca-container ca-hero-preview">
-        <span class="ca-float ca-float-a">RBAC · 三层权限</span>
-        <span class="ca-float ca-float-b">JWT · 双令牌</span>
-        <div class="ca-window">
-          <div class="ca-window-bar">
-            <div class="ca-window-dots"><span /><span /><span /></div>
-            <div class="ca-window-title">Chet.Admin · 管理后台</div>
-            <div class="ca-window-mode"><span class="ca-mode-dot" />在线运行</div>
-          </div>
-          <div class="ca-window-body">
-            <div class="ca-source-pane">
-              <div class="ca-pane-label">后端配置</div>
-              <div class="ca-src">
-                <div class="ca-src-line"><span class="ca-src-num">1</span><span class="ca-src-comment">// Program.cs</span></div>
-                <div class="ca-src-line"><span class="ca-src-num">2</span><span class="ca-src-fn">builder</span>.Services</div>
-                <div class="ca-src-line"><span class="ca-src-num">3</span>  .<span class="ca-src-fn">AddJwt</span>(options =&gt; {</div>
-                <div class="ca-src-line"><span class="ca-src-num">4</span>    options.<span class="ca-src-key">AccessMinutes</span> = <span class="ca-src-str">30</span>;</div>
-                <div class="ca-src-line"><span class="ca-src-num">5</span>    options.<span class="ca-src-key">RefreshDays</span> = <span class="ca-src-str">7</span>;</div>
-                <div class="ca-src-line"><span class="ca-src-num">6</span>  });</div>
-                <div class="ca-src-line"><span class="ca-src-num">7</span>.<span class="ca-src-fn">AddRbac</span>();</div>
-                <div class="ca-src-line"><span class="ca-src-num">8</span>app.<span class="ca-src-fn">MapControllers</span>();</div>
-                <div class="ca-src-line"><span class="ca-src-num">9</span>app.<span class="ca-src-fn">UseAuthentication</span>();</div>
-                <div class="ca-src-line"><span class="ca-src-num">10</span>app.<span class="ca-src-fn">UseAuthorization</span>();</div>
-                <div class="ca-src-line"><span class="ca-src-num">11</span> </div>
-                <div class="ca-src-line"><span class="ca-src-num">12</span><span class="ca-src-comment">// dotnet run</span></div>
-                <div class="ca-src-line"><span class="ca-src-num">13</span><span class="ca-src-ok">Now listening on: localhost:5000</span></div>
-              </div>
-            </div>
-            <div class="ca-render-pane">
-              <div class="ca-pane-label">管理后台</div>
-              <div class="ca-page">
-                <div class="ca-page-crumb">工作台 / 仪表盘</div>
-                <h3>仪表盘</h3>
-                <div class="ca-page-meta">Chet.Admin · 今日概览</div>
-                <div class="ca-mini-stats">
-                  <div><strong>128</strong><span>在线用户</span></div>
-                  <div><strong>1,204</strong><span>今日操作</span></div>
-                  <div><strong>36</strong><span>未读通知</span></div>
-                </div>
-                <div class="ca-mini-table">
-                  <div class="ca-mini-row ca-mini-head"><span>用户</span><span>角色</span><span>状态</span></div>
-                  <div class="ca-mini-row"><span>admin</span><span>超级管理员</span><span class="ca-tag">启用</span></div>
-                  <div class="ca-mini-row"><span>operator</span><span>运营专员</span><span class="ca-tag">启用</span></div>
-                  <div class="ca-mini-row"><span>auditor</span><span>审计员</span><span class="ca-tag ca-tag-muted">停用</span></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
     </section>
 
     <!-- Stats -->
