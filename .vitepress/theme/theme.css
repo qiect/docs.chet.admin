@@ -391,6 +391,26 @@ html {
   border-top: 1px solid var(--vp-c-divider);
 }
 
+/* 表格列宽优化：首列保证最小宽度（含单元格内边距），
+   避免中文模块名被挤成一字一行；窄屏下由表格自身横向滚动兜底 */
+.vp-doc th:first-child,
+.vp-doc td:first-child {
+  min-width: 6.5em;
+}
+
+/* 行悬停高亮 */
+.vp-doc tbody tr {
+  transition: background-color 0.2s ease;
+}
+
+.vp-doc tbody tr:hover {
+  background: rgba(96, 88, 232, 0.07);
+}
+
+.dark .vp-doc tbody tr:hover {
+  background: rgba(169, 162, 251, 0.12);
+}
+
 .vp-doc .custom-block {
   padding: 14px 18px;
   border-width: 1px;

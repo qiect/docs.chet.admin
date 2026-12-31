@@ -8,7 +8,7 @@ description: 13 个核心功能模块的全景地图：认证、用户、角色�
 
 ## 1. 模块清单
 
-| 模块 | 路由 | 后端控制器（`Chet.Admin.Api/Modules/...`） | 前端页面 |
+| 模块 | 路由 | 后端控制器 | 前端页面 |
 | ---- | ---- | ---- | ---- |
 | 认证登录 | `/auth/login` | Identity：`AuthController` | `_core/authentication` |
 | 用户管理 | `/system/user` | Identity：`UsersController` | `system/user` |
@@ -23,7 +23,7 @@ description: 13 个核心功能模块的全景地图：认证、用户、角色�
 | 在线用户 | `/system/online-user` | Identity：`OnlineUsersController` | `system/online-user` |
 | 个人中心 | `/profile` | Identity：`AuthController` | `_core/profile` |
 
-> 所有业务接口基础路径为 `/api/v1`，统一返回 `ApiResponse` 包装；详细清单见 [接口清单](/backend/11-api-endpoints)。
+> 后端控制器位于 `Chet.Admin.Api/Modules/<Module>/Controllers`。所有业务接口基础路径为 `/api/v1`，统一返回 `ApiResponse` 包装；详细清单见 [接口清单](/backend/11-api-endpoints)。
 
 ## 2. 各模块核心能力
 
