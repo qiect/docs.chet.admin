@@ -29,7 +29,7 @@ const link = (path: string) => withBase(path)
           <a class="ca-btn ca-btn-ghost" :href="link('/guide/introduction')">项目简介</a>
         </div>
         <div class="ca-hero-meta">
-          <span>.NET 10 / C# 12</span>
+          <span>.NET 10 / C# 14</span>
           <i />
           <span>Vue 3 / Vben Admin</span>
           <i />
@@ -150,7 +150,7 @@ const link = (path: string) => withBase(path)
         <div class="ca-section-head">
           <span class="ca-eyebrow">不止是权限</span>
           <h2>一整套后台开发工作流</h2>
-          <p>从架构分层、权限模型到审计与通知，所有模块都在同一套约定里完成。</p>
+          <p>从架构分层、权限模型到测试与部署，所有模块都在同一套约定里完成。</p>
         </div>
         <div class="ca-feature-grid">
           <a class="ca-feature" :href="link('/guide/architecture')">
@@ -162,7 +162,7 @@ const link = (path: string) => withBase(path)
               </svg>
             </div>
             <h3>企业级架构<span>→</span></h3>
-            <p>.NET 10 + EF Core 10 + Mapster + Clean Architecture/DDD，前端 Vben Admin 5.7 Monorepo，职责清晰、易于维护。</p>
+            <p>.NET 10 + EF Core 10 + Mapster + Clean Architecture 分层，前端 Vben Admin 5.7。</p>
           </a>
           <a class="ca-feature" :href="link('/modules/permission')">
             <div class="ca-feature-icon">
@@ -172,7 +172,7 @@ const link = (path: string) => withBase(path)
               </svg>
             </div>
             <h3>完善权限体系<span>→</span></h3>
-            <p>菜单级路由权限 + 按钮级操作权限 + 部门级数据权限，覆盖 RBAC 全场景。</p>
+            <p>菜单路由 + 按钮权限 + 5 种数据权限范围，覆盖企业级 RBAC 全场景。</p>
           </a>
           <a class="ca-feature" :href="link('/modules/auth')">
             <div class="ca-feature-icon">
@@ -182,7 +182,7 @@ const link = (path: string) => withBase(path)
               </svg>
             </div>
             <h3>安全可靠<span>→</span></h3>
-            <p>JWT 双令牌、BCrypt 哈希、限流防护、验证码、登录锁定与密码过期策略。</p>
+            <p>JWT 双令牌 + TokenVersion、BCrypt、限流、验证码、登录锁定与强制改密。</p>
           </a>
           <a class="ca-feature" :href="link('/modules/audit-log')">
             <div class="ca-feature-icon">
@@ -191,7 +191,7 @@ const link = (path: string) => withBase(path)
               </svg>
             </div>
             <h3>可观测与审计<span>→</span></h3>
-            <p>Serilog 结构化日志、操作审计、在线用户追踪，系统状态一目了然。</p>
+            <p>Serilog 日志、操作审计、在线用户追踪与通知公告，系统状态一目了然。</p>
           </a>
           <a class="ca-feature" :href="link('/modules/overview')">
             <div class="ca-feature-icon">
@@ -201,7 +201,7 @@ const link = (path: string) => withBase(path)
               </svg>
             </div>
             <h3>现代化 UI<span>→</span></h3>
-            <p>基于 Vben Admin 与 Ant Design Vue，浅色 / 深色主题随系统切换。</p>
+            <p>基于 Vben Admin 与 Ant Design Vue，支持浅色 / 深色主题切换。</p>
           </a>
           <a class="ca-feature" :href="link('/guide/quick-start')">
             <div class="ca-feature-icon">
@@ -211,7 +211,28 @@ const link = (path: string) => withBase(path)
               </svg>
             </div>
             <h3>开箱即用<span>→</span></h3>
-            <p>内置种子数据启动即可登录，Docker Compose 一键部署后端与缓存。</p>
+            <p>内置种子数据启动即可登录，Docker Compose 一键启动 API 与可选 Worker / Redis。</p>
+          </a>
+          <a class="ca-feature" :href="link('/backend/07-testing')">
+            <div class="ca-feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 3v6l-5 9a2 2 0 0 0 1.8 3h12.4A2 2 0 0 0 20 18l-5-9V3" />
+                <path d="M8 3h8M8.5 14h7" />
+              </svg>
+            </div>
+            <h3>测试与质量保障<span>→</span></h3>
+            <p>架构依赖测试 + 单元 / 集成测试 + 一键冒烟脚本，守住每次改动。</p>
+          </a>
+          <a class="ca-feature" :href="link('/backend/12-api-versioning')">
+            <div class="ca-feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7h16M4 12h10M4 17h7" />
+                <circle cx="18" cy="16" r="3" />
+                <path d="M18 14.5v1.5l1 1" />
+              </svg>
+            </div>
+            <h3>API 版本控制<span>→</span></h3>
+            <p>URL / Header / Query 三种版本识别与 Swagger 多版本文档，接口平滑升级。</p>
           </a>
           <a class="ca-feature" :href="link('/guide/microservices')">
             <div class="ca-feature-icon">
@@ -224,7 +245,7 @@ const link = (path: string) => withBase(path)
               </svg>
             </div>
             <h3>微服务版本<span>→</span></h3>
-            <p>另提供独立仓库的微服务模板：YARP 网关 + 7 个独立服务 + Outbox/Inbox + RabbitMQ，契约与单体版一致。</p>
+            <p>另提供独立仓库的微服务模板：YARP 网关 + 7 个独立服务 + RabbitMQ，契约与单体版一致。</p>
           </a>
         </div>
       </div>
