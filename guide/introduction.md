@@ -13,7 +13,7 @@ description: 从整体认识 Chet.Admin：前后端分离架构、技术栈选�
 
 系统开箱即用，提供完整的用户、角色、菜单、部门、权限等核心 RBAC 能力，以及按钮级权限控制、行级数据权限、操作日志、通知公告、文件管理、在线用户等增强功能。
 
-> 本仓库为**单体版**（`apps/admin-api` + `apps/admin-web`）。另提供独立仓库的微服务版本，详见 [微服务版本](/guide/microservices)。
+> 本仓库为**单体版**（`apps/admin-api` + `apps/admin-web`）。另提供独立仓库的微服务版本，详见 [微服务版本](/guide/microservices) 与 [微服务版官方文档](https://qiect.github.io/docs.chet.admin.microservices/)。
 
 ## 2. 核心特性
 
@@ -97,8 +97,9 @@ description: 从整体认识 Chet.Admin：前后端分离架构、技术栈选�
 ## 7. 相关仓库
 
 - [Chet.Admin](https://github.com/qiect/Chet.Admin) — 单体版主仓库
-- [Chet.Admin.Microservices](https://github.com/qiect/Chet.Admin.Microservices) — 微服务版
-- [docs.chet.admin](https://github.com/qiect/docs.chet.admin) — 官方文档站点
+- [Chet.Admin.Microservices](https://github.com/qiect/Chet.Admin.Microservices) — 微服务版主仓库
+- [docs.chet.admin](https://qiect.github.io/docs.chet.admin/) — 单体版官方文档站点（本站）
+- [docs.chet.admin.microservices](https://qiect.github.io/docs.chet.admin.microservices/) — 微服务版官方文档站点
 
 ## 8. 开源协议
 

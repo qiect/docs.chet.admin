@@ -3,6 +3,7 @@
 Chet.Admin 同时提供 **单体版**（本仓库对应的 Chet.Admin 主仓库）与 **微服务版** 两套模板。微服务版拆分为独立仓库维护，避免两套架构在同一仓库内互相干扰：
 
 - 仓库地址：<https://github.com/qiect/Chet.Admin.Microservices>
+- 官方文档：<https://qiect.github.io/docs.chet.admin.microservices/>
 - 架构：YARP API 网关 + 7 个独立服务（`identity`、`authorization`、`organization`、`settings`、`notification`、`audit`、`files`），每个服务拥有独立解决方案、独立 SQLite 数据库与 EF Migrations、独立 Dockerfile 与测试
 - 通信：同步内部接口（`/internal/*`，不经网关暴露）+ 异步事件（Outbox/Inbox + RabbitMQ，topic exchange `chet.events`）
 - 前端：保留 `apps/admin-web`（Vben Admin 5.7），网关按单体旧路径前缀转发（`/api/v1/auth/**`、`/api/v1/roles/**`、`/api/v1/auditlogs/**` 等），接口契约与 `{ statusCode, success, message, timestamp, data }` 响应格式保持一致

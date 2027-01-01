@@ -39,6 +39,12 @@ export default withMermaid(
         activeMatch: '/articles/',
       },
       { text: '赞助', link: '/sponsor', activeMatch: '/sponsor' },
+      {
+        text: '微服务版',
+        link: 'https://qiect.github.io/docs.chet.admin.microservices/',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      },
     ],
 
     sidebar: {
